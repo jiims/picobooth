@@ -4,8 +4,8 @@ import {PINK, burst, ic} from '../art.js';
 import {cam} from '../camera.js';
 import {picture} from '../strip.js';
 import {layout} from '../layout.js';
-import {state, BACKDROP} from '../state.js';
-import {$, $$, toast, NUMBER} from '../ui.js';
+import {state} from '../state.js';
+import {$, $$, NUMBER} from '../ui.js';
 
 const TAKES = 8, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const FILMING = `<span class="dot"></span>Filming your clip`;
@@ -22,10 +22,9 @@ function session(root, {press, begin}) {
   addEventListener('keydown', key);
   $('#snap', root).addEventListener('click', press);
   (async () => {
-    try { await cam.setBackdrop(state.bg === 'plain' ? BACKDROP[state.theme] : null); } catch { toast('The plain booth can’t run in this browser, so your room will show.'); }
     await cam.ready();
     if (!live) return;
-    state.clip.start(cam.out);
+    state.clip.start((x, w, h) => cam.paint(x, w, h));
     begin();
   })();
   return {
@@ -84,8 +83,8 @@ export const cute = () => {
     ground: '#ffcb2e',
     html: `
 <h1 class="sr">Taking your photos</h1>
-<div class="pack abs" style="position:absolute;left:44px;top:30px;width:930px;height:742px"><div class="pk" style="background:${PINK}"></div>
-<div class="abs" style="left:32px;top:54px;width:866px;height:578px;border-radius:26px;overflow:hidden;border:8px solid #fffdf6;background:#ffd3df"><canvas width="1275" height="843" role="img" aria-label="Your camera" style="width:850px;height:562px"></canvas>${shades(850, 562)}<div class="flash"></div>
+<div class="abs" style="left:44px;top:30px;width:930px;height:742px"><div class="pack behind"><div class="pk" style="background:${PINK}"></div></div>
+<div class="abs" style="left:32px;top:54px;width:866px;height:578px;border-radius:26px;overflow:hidden;border:8px solid #fffdf6;background:#ffd3df"><video class="cam" muted playsinline role="img" aria-label="Your camera" style="width:850px;height:562px"></video>${shades(850, 562)}<div class="flash"></div>
 <div class="pill" style="left:18px;top:18px">${FILMING}</div></div>
 <div id="count" class="d abs" aria-hidden="true" hidden style="right:-26px;top:-4px;width:228px;height:228px;background:#d93420;clip-path:${burst(18, .86)};display:flex;align-items:center;justify-content:center;font-size:122px;color:#fff;padding-bottom:10px"></div>
 <div class="abs" style="left:32px;right:32px;bottom:44px;height:58px;display:flex;align-items:center;justify-content:space-between"><div id="say" role="status" class="d" style="font-size:27px;color:#fff;text-shadow:0 3px 0 #9c1c45">Opening the booth</div><div style="display:flex;align-items:center;gap:8px;font-size:20px;color:#fff;font-weight:800">${LOOK}</div></div></div>
@@ -95,7 +94,7 @@ export const cute = () => {
 <div id="hint" class="abs" style="left:1012px;top:734px;width:232px;text-align:center;font-size:17px">or press the space bar</div>`,
     mount(root) {
       let now = () => {};
-      const view = $('canvas', root), stop = cam.show(view), count = $('#count', root), slots = $$('.st', root);
+      const stop = cam.show($('.cam', root)), count = $('#count', root), slots = $$('.st', root);
       const s = session(root, {
         press: () => now(),
         begin() {
@@ -134,8 +133,8 @@ export const classic = () => ({
   ground: '#d93420',
   html: `
 <h1 class="sr">Taking your photos</h1>
-<div class="pack" style="position:absolute;left:44px;top:30px;width:868px;height:742px"><div class="pk" style="background:#191210"></div>
-${holes(48)}<div class="abs" style="left:32px;top:80px;width:804px;height:536px;overflow:hidden;background:#c3d0d8"><canvas width="1206" height="804" role="img" aria-label="Your camera" style="width:804px;height:536px"></canvas>${shades(804, 536)}<div class="flash"></div>
+<div class="abs" style="left:44px;top:30px;width:868px;height:742px"><div class="pack behind"><div class="pk" style="background:#191210"></div></div>
+${holes(48)}<div class="abs" style="left:32px;top:80px;width:804px;height:536px;overflow:hidden;background:#c3d0d8"><video class="cam" muted playsinline role="img" aria-label="Your camera" style="width:804px;height:536px"></video>${shades(804, 536)}<div class="flash"></div>
 <div class="pill" style="left:18px;top:18px">${FILMING}</div><div class="pill" style="right:18px;top:18px;gap:8px">${LOOK}</div></div>${holes(630)}
 <div class="d abs" style="left:36px;right:36px;bottom:42px;display:flex;justify-content:space-between;font-size:20px;color:#fff6e0"><span id="say">Opening the booth</span><span id="num" role="status" style="color:#ffcb2e"></span></div></div>
 <div class="d abs" aria-hidden="true" style="left:952px;top:36px;width:288px;height:86px;border-radius:18px;background:#fff6e0;border:7px solid #191210;display:flex;align-items:center;justify-content:center;gap:16px;font-size:32px;color:#d93420;box-shadow:0 0 44px rgba(255,226,150,.9)"><span class="dot" style="width:20px;height:20px"></span>On air</div>
@@ -144,7 +143,7 @@ ${holes(48)}<div class="abs" style="left:32px;top:80px;width:804px;height:536px;
 <div id="full" hidden class="d abs" style="left:952px;top:628px;width:288px;height:66px;font-size:21px;color:#fff6e0;display:flex;align-items:center;justify-content:center">Roll finished!</div>
 <button type="button" id="done" disabled data-go="finish" class="btn milk d abs" style="--edge:#8f1b0c;left:952px;top:708px;width:288px;height:58px;font-size:20px"></button>`,
   mount(root) {
-    const stop = cam.show($('canvas', root)), boxes = $$('.tk', root), done = $('#done', root);
+    const stop = cam.show($('.cam', root)), boxes = $$('.tk', root), done = $('#done', root);
     let open = false;
     const update = () => {
       const have = state.photos.length, need = state.shots - have, full = have === TAKES;

@@ -16,7 +16,7 @@ Pick a bag off the shelf, take your photos and save the strip. It runs in the br
 |---|---|
 | ![Shooting with the countdown](docs/shoot.jpg)<br>**Photo strips** of 1, 2, 4, 6 or 8 photos, with a timer or the space bar. | ![Picking a banner](docs/banner.jpg)<br>**Banners** for birthdays, boba runs, festivals and more, or your own picture. |
 | ![Picking the best four in Classic](docs/classic.jpg)<br>**Classic.** Press the button yourself, take up to 8 and keep the best. | ![A black and white strip in the slot](docs/vintage.jpg)<br>**Vintage.** Flashes with no peeking, then the strip develops. |
-| ![Drawing on fogged glass](docs/fog.jpg)<br>**Fog mirror.** Draw on foggy glass with your finger in the air. | ![Setting up](docs/setup.jpg)<br>**Your room or a plain booth** behind you. |
+| ![Drawing on fogged glass](docs/fog.jpg)<br>**Fog mirror.** Draw on foggy glass with your finger in the air. | ![Setting up](docs/setup.jpg)<br>**Setting up.** Pick a theme, the number of photos and the timer. |
 
 The people in these pictures are drawings.
 
@@ -36,11 +36,11 @@ The people in these pictures are drawings.
 | Make a fist | is smudged |
 | Blow at the camera | fogs up again |
 
-The mouse works too, with the buttons at the bottom.
+The mouse works too, with the buttons at the bottom. **Full screen** shows only the fog, and Escape brings you back.
 
 ## Private by design
 
-The camera picture is used on your computer only. The hand, face and background models come with the app, and the page's own rules stop it from sending anything to another site. The camera turns off when your photos are done.
+The camera picture is used on your computer only. The hand and face models come with the app, and the page's own rules stop it from sending anything to another site. The camera turns off when your photos are done.
 
 ## Run it yourself
 

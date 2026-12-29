@@ -1,8 +1,8 @@
 // Start, allow your camera, and set up.
 import {PINK, BLUE, onigiri, mini, burst, zig, ic, SMILE} from '../art.js';
 import {cam} from '../camera.js';
-import {state, remember, newRoll, BACKDROP} from '../state.js';
-import {$, back, pick, choose, toast} from '../ui.js';
+import {state, remember, newRoll} from '../state.js';
+import {$, back, pick, choose} from '../ui.js';
 
 const art = (name) => `./art/${name}.webp`;
 
@@ -79,7 +79,7 @@ const THEMES = [
   ['classic', 'Classic', 318, '#d93420', '#fff6e0', 37, duo(3, 4, 'background:#191210', 'background:#c3d0d8')],
   ['vintage', 'Vintage', 576, '#efe4cb', '#2a1710', 36, duo(2, 4, 'background:#fff', 'background:#ddd;filter:grayscale(1) contrast(1.2) sepia(.18)')],
 ];
-const NAMES = {theme: {cute: 'Cute', classic: 'Classic', vintage: 'Vintage'}, bg: {plain: 'Plain booth', room: 'My room'}};
+const NAMES = {cute: 'Cute', classic: 'Classic', vintage: 'Vintage'};
 
 export const setup = () => ({
   ground: '#ffcb2e',
@@ -89,11 +89,10 @@ export const setup = () => ({
 ${THEMES.map(([k, name, x, bg, ink, size, frames]) => pick('theme', k, state.theme === k, 'pack th', `<span class="pk" style="background:${bg}"><span class="sheen"></span><span class="d abs" style="top:48px;left:0;right:0;text-align:center;font-size:${size}px;color:${ink}">${name}</span>${frames}</span><span class="chosen d" aria-hidden="true">Chosen</span>`, `position:absolute;left:${x}px;top:104px;width:222px;height:290px`)).join('')}
 <div class="abs opts" style="left:60px;top:462px"><h2>How many photos?</h2><div style="display:flex;gap:16px">${[1, 2, 4, 6, 8].map((n) => pick('shots', n, state.shots === n, 'tag big', n)).join('')}</div></div>
 <div class="abs opts" style="left:60px;top:632px"><h2 id="tt">Time between photos</h2><div style="display:flex;gap:12px" id="times">${[3, 5, 10].map((n) => pick('timer', n, state.timer === n, 'tag md', `${n} sec`)).join('')}</div><p id="self" style="font-size:20px;line-height:1.4;width:330px">In Classic you press the button yourself, so take your time.</p></div>
-<div class="abs opts" style="left:478px;top:632px"><h2>Background</h2><div style="display:flex;gap:12px">${['plain', 'room'].map((k) => pick('bg', k, state.bg === k, 'tag md', NAMES.bg[k])).join('')}</div></div>
-<div class="abs" style="left:894px;top:0;width:340px;height:780px;filter:drop-shadow(0 12px 14px rgba(90,52,0,.3))"><div class="abs" style="left:0;right:0;top:-3000px;height:3001px;background:#fffdf6"></div><div class="abs" style="inset:0;background:#fffdf6;padding:32px 28px 0;clip-path:${zig(30, 9, false, true)}">
-<canvas width="568" height="400" role="img" aria-label="Your camera" style="width:284px;height:200px;border-radius:10px;background:#ffd3df"></canvas>
+<div class="abs" style="left:894px;top:0;width:340px;height:780px"><div class="abs" style="inset:0;filter:drop-shadow(0 12px 14px rgba(90,52,0,.3))"><div class="abs" style="left:0;right:0;top:-3000px;height:3001px;background:#fffdf6"></div><div class="abs" style="inset:0;background:#fffdf6;clip-path:${zig(30, 9, false, true)}"></div></div><div class="abs" style="inset:0;padding:32px 28px 0">
+<video class="cam" muted playsinline role="img" aria-label="Your camera" style="width:284px;height:200px;border-radius:10px;background:#ffd3df"></video>
 <div class="d" style="text-align:center;font-size:27px;margin:26px 0 18px">picobooth</div>
-<div style="border-top:3px dashed #2a1710;border-bottom:3px dashed #2a1710;padding:20px 0;display:grid;gap:15px">${['Theme', 'Strip', 'Timer', 'Background'].map((n) => `<div class="row"><span>${n}</span><b id="r${n}"></b></div>`).join('')}</div>
+<div style="border-top:3px dashed #2a1710;border-bottom:3px dashed #2a1710;padding:20px 0;display:grid;gap:15px">${['Theme', 'Strip', 'Timer'].map((n) => `<div class="row"><span>${n}</span><b id="r${n}"></b></div>`).join('')}</div>
 <button type="button" id="go" class="btn d" style="margin-top:26px;width:284px;height:80px;font-size:29px">Start</button>
 <div aria-hidden="true" style="margin:30px auto 0;width:220px;height:56px;background:repeating-linear-gradient(90deg,#2a1710 0 3px,transparent 3px 6px,#2a1710 6px 7px,transparent 7px 12px,#2a1710 12px 17px,transparent 17px 19px)"></div>
 <div class="k" lang="ko" aria-hidden="true" style="text-align:center;margin-top:10px;font-size:19px">감사합니다</div></div></div>`,
@@ -101,37 +100,25 @@ ${THEMES.map(([k, name, x, bg, ink, size, frames]) => pick('theme', k, state.the
     const set = (id, v) => { $(`#r${id}`, root).textContent = v; };
     const update = () => {
       const self = state.theme === 'classic';
-      set('Theme', NAMES.theme[state.theme]);
+      set('Theme', NAMES[state.theme]);
       set('Strip', state.shots === 1 ? '1 photo' : `${state.shots} photos`);
       set('Timer', self ? 'You press' : `${state.timer} seconds`);
-      set('Background', NAMES.bg[state.bg]);
       $('#tt', root).textContent = self ? 'Timer' : 'Time between photos';
       $('#times', root).hidden = self;
       $('#self', root).hidden = !self;
     };
-    const backdrop = async () => {
-      try { await cam.setBackdrop(state.bg === 'plain' ? BACKDROP[state.theme] : null); } catch (e) {
-        console.warn(e);
-        state.bg = 'room';
-        choose(root, 'bg', 'room');
-        update();
-        toast('The plain booth can’t run in this browser, so your room will show.');
-      }
-    };
     root.addEventListener('click', (e) => {
-      for (const k of ['theme', 'shots', 'timer', 'bg']) {
+      for (const k of ['theme', 'shots', 'timer']) {
         const b = e.target.closest(`[data-${k}]`);
         if (!b) continue;
         state[k] = typeof state[k] === 'number' ? +b.dataset[k] : b.dataset[k];
         choose(root, k, state[k]);
         update();
         remember();
-        if (k === 'bg' || k === 'theme') backdrop();
       }
     });
     $('#go', root).addEventListener('click', () => { newRoll(); go(state.theme); });
     update();
-    backdrop();
-    return cam.show($('canvas', root));
+    return cam.show($('.cam', root));
   },
 });

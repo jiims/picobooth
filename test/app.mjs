@@ -43,9 +43,9 @@ async function setUp(page, picks) {
 
 const LAPTOP = {width: 1440, height: 780}, SMALL = {width: 1280, height: 640}, TALL = {width: 1180, height: 900}, WIDE = {width: 1920, height: 940};
 
-const cute = (n, size, bg) => visit(`cute${n}`, size, async (page, shot) => {
+const cute = (n, size) => visit(`cute${n}`, size, async (page, shot) => {
   if (n === 4) await shot('start');
-  await setUp(page, [`[data-shots="${n}"]`, '[data-timer="3"]', `[data-bg=${bg}]`]);
+  await setUp(page, [`[data-shots="${n}"]`, '[data-timer="3"]']);
   await page.waitForTimeout(2500);
   if (n === 4) await shot('setup');
   await page.click('#go');
@@ -135,14 +135,25 @@ const fog = () => visit('fog', LAPTOP, async (page, shot) => {
   await page.waitForTimeout(300);
   await shot('drawn');
   await download(page, '#save', 'fog');
+  // Full screen: only the fog, and Escape leaves it.
+  await page.click('#full');
+  await page.waitForFunction(() => document.fullscreenElement?.id === 'glass');
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('.ui:visible').count(), 0);
+  const all = await page.locator('#glass canvas').boundingBox(), win = await page.evaluate(() => [innerWidth, innerHeight]);
+  assert.deepEqual([all.width, all.height], win);
+  await shot('full');
+  await page.evaluate(() => document.exitFullscreen()); // a test browser has no Escape of its own
+  await page.waitForFunction(() => !document.fullscreenElement);
+  await page.waitForTimeout(300);
   await page.click('[data-tool=blow]');
   await page.waitForTimeout(1600);
   await shot('blown');
 });
 
-await Promise.all([cute(4, LAPTOP, 'plain'), classic(4, LAPTOP), vintage(4, LAPTOP)]);
-await Promise.all([cute(1, TALL, 'room'), cute(8, SMALL, 'room'), classic(1, WIDE), classic(8, SMALL)]);
-await Promise.all([cute(2, SMALL, 'room'), cute(6, WIDE, 'room'), vintage(8, WIDE), vintage(1, TALL), fog()]);
+await Promise.all([cute(4, LAPTOP), classic(4, LAPTOP), vintage(4, LAPTOP)]);
+await Promise.all([cute(1, TALL), cute(8, SMALL), classic(1, WIDE), classic(8, SMALL)]);
+await Promise.all([cute(2, SMALL), cute(6, WIDE), vintage(8, WIDE), vintage(1, TALL), fog()]);
 
 await browser.close();
 await new Promise((r) => server.httpServer.close(r));

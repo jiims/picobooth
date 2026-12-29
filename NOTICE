@@ -1,6 +1,6 @@
 picobooth uses these, each under its own licence:
 
-MediaPipe Tasks Vision, and the Hand Landmarker, Face Landmarker and Selfie Segmenter models
+MediaPipe Tasks Vision, and the Hand Landmarker and Face Landmarker models
 in public/models. Copyright The MediaPipe Authors. Apache License 2.0.
 https://github.com/google-ai-edge/mediapipe
 

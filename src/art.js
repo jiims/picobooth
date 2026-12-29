@@ -10,6 +10,7 @@ export const ic={
  cam:S('<path d="M4 8h3l1.600-2.500h6.800L17 8h3a1 1 0 0 1 1 1v9.500a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.300" r="3.600"/>'),
  back:S('<path d="M14.500 5.500 8 12l6.500 6.500"/>',2.6), next:S('<path d="M9.500 5.500 16 12l-6.500 6.500"/>',2.6),
  down:S('<path d="M12 4v11M7 10.500 12 15.500l5-5M5 20h14"/>',2.4), play:`<svg aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.800v14.400a1 1 0 0 0 1.500.860l12-7.200a1 1 0 0 0 0-1.720l-12-7.200A1 1 0 0 0 7 4.800z"/></svg>`,
+ full:S('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',2.4),
  up:S('<path d="M12 20V5M6 10.500 12 4.500l6 6"/>',2.6), redo:S('<path d="M4 12a8 8 0 1 0 2.600-5.900M4 4.500V9h4.500"/>',2.4),
 };
 export const onigiri=(w,st='')=>`<svg aria-hidden="true" width="${w}" viewBox="0 0 200 190" style="display:block;${st}"><path d="M100 8 C120 8 130 20 142 42 L188 126 C202 154 188 178 158 178 L42 178 C12 178 -2 154 12 126 L58 42 C70 20 80 8 100 8Z" fill="#fff" stroke="#2a1710" stroke-width="7"/><path d="M62 178 V128 a12 12 0 0 1 12-12 h52 a12 12 0 0 1 12 12 v50z" fill="#1c5b3a" stroke="#2a1710" stroke-width="7"/><circle cx="70" cy="84" r="8" fill="#2a1710"/><circle cx="130" cy="84" r="8" fill="#2a1710"/><path d="M88 88 q12 15 24 0" fill="none" stroke="#2a1710" stroke-width="7" stroke-linecap="round"/><ellipse cx="50" cy="102" rx="13" ry="8" fill="#ff9dba"/><ellipse cx="150" cy="102" rx="13" ry="8" fill="#ff9dba"/></svg>`;

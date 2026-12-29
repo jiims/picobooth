@@ -1,7 +1,5 @@
 // The stop-motion clip: a small picture four times a second for the whole session, played back
 // faster and saved as a video.
-import {cover} from './layout.js';
-
 const EVERY = 250, FPS = 10, MOST = 480;
 const TYPES = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -11,12 +9,13 @@ export class Clip {
   timer = 0;
   small = Object.assign(document.createElement('canvas'), {width: 640, height: 400});
 
-  start(source) {
+  // `paint` draws the camera into a context.
+  start(paint) {
     this.stop();
     this.shots = [];
     this.timer = setInterval(() => {
       const {width: w, height: h} = this.small;
-      this.small.getContext('2d').drawImage(source, ...cover(source.width, source.height, w, h), 0, 0, w, h);
+      paint(this.small.getContext('2d'), w, h);
       const at = this.shots.length;
       this.shots.push(null);
       this.small.toBlob((b) => { this.shots[at] = b; }, 'image/jpeg', .82);
