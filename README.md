@@ -14,15 +14,17 @@ Pick a bag off the shelf, take your photos and save the strip. It runs in the br
 
 | | |
 |---|---|
-| ![Shooting with the countdown](docs/shoot.jpg)<br>**Photo strips** of 1, 2, 4, 6 or 8 photos, with a timer or the space bar. | ![Picking a banner](docs/banner.jpg)<br>**Banners** for birthdays, boba runs, festivals and more, or your own picture. |
+| ![Shooting with the countdown](docs/shoot.jpg)<br>**Photo strips** of 1, 2, 4, 6 or 8 photos, with a timer or the space bar. | ![Picking a banner](docs/banner.jpg)<br>**Banners and borders** for birthdays, boba runs, festivals and more, or your own picture. |
 | ![Picking the best four in Classic](docs/classic.jpg)<br>**Classic.** Press the button yourself, take up to 8 and keep the best. | ![A black and white strip in the slot](docs/vintage.jpg)<br>**Vintage.** Flashes with no peeking, then the strip develops. |
-| ![Drawing on fogged glass](docs/fog.jpg)<br>**Fog mirror.** Draw on foggy glass with your finger in the air. | ![Setting up](docs/setup.jpg)<br>**Setting up.** Pick a theme, the number of photos and the timer. |
+| ![Drawing on fogged glass](docs/fog.jpg)<br>**Fog mirror.** Draw on foggy glass with your finger in the air. | ![Setting up](docs/setup.jpg)<br>**Setting up.** Pick a theme, the number of photos, the timer and a face effect. |
 
 The people in these pictures are drawings.
 
 ## What it does
 
 - Three themes: Cute, Classic and Vintage. Each one shoots in its own way and has its own borders and filters
+- Face effects that follow you live: cat, bunny and bear ears, hearts, big eyes, a big mouth and chubby cheeks. You can change them after the photos too
+- Strips have no logo or branding on them
 - A stop-motion clip of the whole session, saved as a video
 - Shows what the strip will crop before the photo is taken
 - Strips are saved as PNG at four times the size on screen

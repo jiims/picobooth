@@ -1,6 +1,7 @@
 // Draws the finished strip. The page shows this same drawing, so what you see is what you save.
 import {layout, cover, SCALE} from './layout.js';
 import {FILTERS, applyMatrix} from './filters.js';
+import {dress} from './effects.js';
 import {BANNERS, BOARD, bannerImage} from './banners.js';
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), {width: Math.round(w), height: Math.round(h)});
@@ -11,7 +12,7 @@ export const BORDERS = {
   vintage: {paper: 'White', aged: 'Aged', dark: 'Black'},
 };
 const FLAT = {strawberry: '#ff8fb1', milk: '#fffdf6', seaweed: '#16211b', black: '#191210', white: '#ffffff', red: '#d93420', paper: '#fbf6e8', aged: '#e3cfa0', dark: '#1d1510'};
-const INK = {gingham: '#d93420', milk: '#d93420', white: '#191210', black: '#fff6e0', red: '#fff6e0'};
+const INK = {white: '#191210', black: '#fff6e0', red: '#fff6e0'};
 
 const tile = (w, h, draw) => { const c = canvas(w, h); draw(c.getContext('2d')); return c; };
 const PATTERNS = {
@@ -68,19 +69,13 @@ export function picture(photo, filter, w, h) {
 
 const fonts = (size, words, face = '"Dela Gothic One"') => document.fonts.load(`${size}px ${face}`, words);
 
-function spaced(x, words, cx, cy, gap) {
-  const widths = [...words].map((c) => x.measureText(c).width);
-  let at = cx - (widths.reduce((a, b) => a + b, 0) + gap * (words.length - 1)) / 2;
-  x.textAlign = 'left';
-  [...words].forEach((c, i) => { x.fillText(c, at, cy); at += widths[i] + gap; });
-}
-
 function filmEdge(x, l, ink) {
   x.fillStyle = ink;
   x.font = '800 13px "M PLUS Rounded 1c"';
   x.textBaseline = 'middle';
   x.textAlign = 'center';
-  const words = ['1 ▸ 1A', 'picobooth', '2 ▸ 2A', 'snack shop roll', '3 ▸ 3A', 'picobooth', '4 ▸ 4A'].slice(0, l.h < 560 ? 5 : 7);
+  // Frame numbers, like the edge of real film.
+  const words = Array.from({length: l.h < 560 ? 5 : 7}, (_, i) => `${i + 1} ▸ ${i + 1}A`);
   for (const at of [14, l.w - 14]) {
     words.forEach((t, i) => {
       x.save();
@@ -126,7 +121,7 @@ function age(x, l, seed) {
 }
 
 /**
- * look: {theme, shots, filter, border, banner, own, seed}. `border` 'banner' takes the banner's colour,
+ * look: {theme, shots, filter, border, banner, own, effect, seed}. `border` 'banner' takes the banner's colour,
  * and `own` is the picture used when the banner is 'own'. Missing photos leave an empty frame.
  */
 export async function drawStrip(photos, look, scale = 2) {
@@ -134,20 +129,19 @@ export async function drawStrip(photos, look, scale = 2) {
   const banner = look.theme === 'cute' ? look.banner : null;
   const b = banner && BANNERS[banner];
   const words = b ? b.text.map((t) => t[4]).join('') : '';
-  const [art] = await Promise.all([
+  const [art, ...pictures] = await Promise.all([
     b ? bannerImage(banner) : null,
-    fonts(20, 'picobooth' + words),
-    fonts('800 13', 'picobooth', '"M PLUS Rounded 1c"'),
+    ...photos.map((p) => p && dress(p, look.effect)),
+    words && fonts(20, words),
+    look.theme === 'classic' && fonts('800 13', '1A', '"M PLUS Rounded 1c"'),
   ]);
 
   const c = canvas(l.w * scale, l.h * scale), x = c.getContext('2d');
   x.scale(scale, scale);
   x.imageSmoothingQuality = 'high';
-  let ink = INK[look.border] || '#ffffff';
   if (look.border === 'banner') {
     x.fillStyle = b ? b.bg : '#fffdf6';
     x.fillRect(0, 0, l.w, l.h);
-    ink = b ? b.ink : '#2a1710';
   } else paintBorder(x, look.border, l.w, l.h);
 
   if (l.header) {
@@ -169,24 +163,11 @@ export async function drawStrip(photos, look, scale = 2) {
 
   // Filters always work at the saved size, so the preview can't drift from the file.
   l.cells.forEach((cell, i) => {
-    if (photos[i]) x.drawImage(picture(photos[i], look.filter, cell.w * SCALE, cell.h * SCALE), cell.x, cell.y, cell.w, cell.h);
+    if (photos[i]) x.drawImage(picture(pictures[i], look.filter, cell.w * SCALE, cell.h * SCALE), cell.x, cell.y, cell.w, cell.h);
     else { x.fillStyle = 'rgba(127,127,127,.35)'; x.fillRect(cell.x, cell.y, cell.w, cell.h); }
   });
 
-  if (look.theme === 'classic') filmEdge(x, l, ink);
+  if (look.theme === 'classic') filmEdge(x, l, INK[look.border]);
   if (look.theme === 'vintage') age(x, l, look.seed);
-  if (l.logo) {
-    x.font = `${l.logo}px "Dela Gothic One"`;
-    x.textBaseline = 'middle';
-    x.textAlign = 'center';
-    if (look.border === 'melon') {
-      const w = x.measureText('picobooth').width;
-      x.fillStyle = '#0b6b40';
-      x.beginPath(); x.roundRect(l.w / 2 - w / 2 - 12, l.logoY - l.logo * .84, w + 24, l.logo * 1.68, 8); x.fill();
-    }
-    x.fillStyle = ink;
-    if (look.theme === 'classic') spaced(x, 'PICOBOOTH', l.w / 2, l.logoY, 4);
-    else x.fillText('picobooth', l.w / 2, l.logoY);
-  }
   return {canvas: c, w: l.w, h: l.h};
 }

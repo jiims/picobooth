@@ -1,5 +1,13 @@
 # What changed
 
+## 1.2.0
+
+- Face effects: cat, bunny and bear ears, hearts, big eyes, big mouth and chubby cheeks. Pick one before the photos or change it after
+- Banners and borders are on one page now, and filters and face effects on the next
+- No logo or branding on the strips, the borders or the clip
+- The fog mirror follows your finger faster and more steadily, and picks the quickest way to do it on your computer. It follows one hand
+- The p and b on the front page no longer touch
+
 ## 1.1.0
 
 - Much faster: the camera picture and the hand tracking no longer hold up the page

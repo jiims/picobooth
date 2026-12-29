@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {layout, cover} from '../src/layout.js';
 import {FILTERS, applyMatrix} from '../src/filters.js';
 import {Brush} from '../src/brush.js';
+import {smoother} from '../src/smooth.js';
 import {readHand, breath, steady} from '../src/gestures.js';
 
 test('every strip keeps its photos inside and apart', () => {
@@ -66,13 +67,35 @@ test('blowing is a change from the resting mouth', () => {
   assert.ok(pouty({mouthPucker: .99, mouthFunnel: .5}));
 });
 
-test('one odd frame does not change the gesture', () => {
-  const s = steady(3);
-  ['open', 'open', 'open'].forEach(s);
-  assert.equal(s('fist'), 'open');
-  assert.equal(s('open'), 'open');
-  s('fist'); s('fist');
-  assert.equal(s('fist'), 'fist');
+test('a half-seen finger does not end a line', () => {
+  const p = hand(1, 0, 0, 0);
+  p[8] = {x: p[7].x + .035, y: p[7].y + .02}; // the tip looks a little bent
+  assert.equal(readHand(p, 'point'), 'point');
+});
+
+test('one odd look does not change the gesture', () => {
+  const s = steady((v) => (v ? 70 : 220));
+  s('open', 0);
+  assert.equal(s('open', 80), 'open');
+  assert.equal(s('fist', 110), 'open');
+  assert.equal(s('open', 140), 'open');
+  s('fist', 170);
+  assert.equal(s('fist', 250), 'fist');
+  s(null, 280);
+  assert.equal(s(null, 400), 'fist');
+  assert.equal(s(null, 510), null);
+});
+
+test('smoothing calms a still finger and keeps up with a fast one', () => {
+  const still = smoother(1.6, .012), fast = smoother(1.6, .012);
+  let worst = 0, end = 0;
+  for (let i = 0; i < 60; i++) {
+    const [v] = still([500 + (i % 2 ? 3 : -3)], i * 33);
+    if (i > 10) worst = Math.max(worst, Math.abs(v - 500));
+    [end] = fast([i * 40], i * 33); // 1200 pixels a second
+  }
+  assert.ok(worst < 1.5, `${worst}`);
+  assert.ok(59 * 40 - end < 45, `${59 * 40 - end}`);
 });
 
 test('the brush rounds off a shaky line, trails the finger and still arrives', () => {

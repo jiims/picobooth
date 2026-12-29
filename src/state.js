@@ -1,8 +1,9 @@
 import {Clip} from './clip.js';
+import {EFFECTS} from './effects.js';
 
 // What was chosen on the set up screen is remembered for next time. Photos never are.
-const KEY = 'picobooth', FIRST = {theme: 'cute', shots: 4, timer: 5};
-const OK = {theme: ['cute', 'classic', 'vintage'], shots: [1, 2, 4, 6, 8], timer: [3, 5, 10]};
+const KEY = 'picobooth', FIRST = {theme: 'cute', shots: 4, timer: 5, effect: 'none'};
+const OK = {theme: ['cute', 'classic', 'vintage'], shots: [1, 2, 4, 6, 8], timer: [3, 5, 10], effect: Object.keys(EFFECTS)};
 
 let kept = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private window */ }
@@ -26,4 +27,4 @@ export function newRoll() {
 }
 
 export const chosen = () => (state.theme === 'classic' ? state.picks.map((i) => state.photos[i]) : state.photos);
-export const look = () => ({theme: state.theme, shots: state.shots, filter: state.filter, border: state.border, banner: state.banner, own: state.own, seed: state.seed});
+export const look = () => ({theme: state.theme, shots: state.shots, filter: state.filter, border: state.border, banner: state.banner, own: state.own, effect: state.effect, seed: state.seed});

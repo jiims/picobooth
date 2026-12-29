@@ -2,11 +2,11 @@
 export const SCALE = 4;
 
 const CUTE = {
-  1: {pad: 18, cw: 304, ch: 360, cols: 1, gap: 0, foot: 102, logo: 27},
-  2: {pad: 17, cw: 276, ch: 218, cols: 1, gap: 13, foot: 104, logo: 26},
-  4: {pad: 15, cw: 196, ch: 135, cols: 1, gap: 10, foot: 87, logo: 21},
-  6: {pad: 14, cw: 160, ch: 168, cols: 2, gap: 11, foot: 84, logo: 24},
-  8: {pad: 14, cw: 160, ch: 131, cols: 2, gap: 10, foot: 82, logo: 23},
+  1: {pad: 18, cw: 304, ch: 360, cols: 1, gap: 0},
+  2: {pad: 17, cw: 276, ch: 218, cols: 1, gap: 13},
+  4: {pad: 15, cw: 196, ch: 135, cols: 1, gap: 10},
+  6: {pad: 14, cw: 160, ch: 168, cols: 2, gap: 11},
+  8: {pad: 14, cw: 160, ch: 131, cols: 2, gap: 10},
 };
 const CLASSIC = {
   1: {cw: 300, ch: 340, cols: 1},
@@ -18,13 +18,14 @@ const CLASSIC = {
 
 export function layout({theme, shots, banner}) {
   let o;
-  if (theme === 'vintage') o = {px: 17, top: 13, cw: 172, ch: 154, cols: 1, gap: 7, foot: 14, logo: 0};
-  else if (theme === 'classic') o = {px: 28, top: 15, gap: 10, foot: 72, logo: 15, ...CLASSIC[shots]};
+  if (theme === 'vintage') o = {px: 17, top: 13, cw: 172, ch: 154, cols: 1, gap: 7, foot: 14};
+  else if (theme === 'classic') o = {px: 28, top: 15, gap: 10, foot: 15, ...CLASSIC[shots]};
   else {
     o = {...CUTE[shots]};
     if (banner && shots === 4) Object.assign(o, {pad: 16, cw: 220, ch: 121, gap: 8});
+    // A little deeper below than above, so the photos don't look like they are sliding off.
     o.px = o.top = o.pad;
-    if (banner) { o.foot = 54; o.logo = Math.min(o.logo, 21); }
+    o.foot = Math.round(o.pad * 1.6);
   }
   const w = o.px * 2 + o.cols * o.cw + (o.cols - 1) * o.gap;
   const header = theme === 'cute' && banner ? Math.round(w * 108 / 252) : 0;
@@ -36,7 +37,7 @@ export function layout({theme, shots, banner}) {
     w: o.cw, h: o.ch,
   }));
   const end = top + rows * o.ch + (rows - 1) * o.gap;
-  return {w, h: end + o.foot, cells, header, logoY: end + o.foot / 2, logo: o.logo, px: o.px};
+  return {w, h: end + o.foot, cells, header};
 }
 
 // The part of a picture that fills a box without stretching.

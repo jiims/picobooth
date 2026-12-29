@@ -5,9 +5,11 @@ import {cover} from './layout.js';
 import {Tracker} from './vision.js';
 import {Brush} from './brush.js';
 import {readHand, breath, steady} from './gestures.js';
+import {smoother} from './smooth.js';
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), {width: w, height: h});
-const SIZE = {point: 26, open: 150, fist: 110}, WIDE = 1140, MOST = 1440;
+const SIZE = {point: 26, open: 150, fist: 110}, WIDE = 1140, MOST = 1440, LEAST = 760;
+let most = MOST; // kept for the visit once a computer turned out to need less
 
 export class Fog {
   constructor(view, {onTool, onState}) {
@@ -19,11 +21,12 @@ export class Fog {
     this.onTool = onTool;
     this.tool = 'point';
     const draw = (...a) => this.stroke(...a);
-    this.hands = [1, 2].map(() => ({...this.newHand(), brush: new Brush(draw, .06)}));
+    this.finger = new Brush(draw, .03);
     this.pen = new Brush(draw, .025);
+    this.lose();
     this.breath = this.mist = 0;
     this.mouths = [breath(), breath()];
-    this.blowing = steady(4); // about half a second, so saying "oh" does not fog the glass
+    this.blowing = steady(400); // so saying "oh" does not fog the glass
     this.fit();
     this.fill(1);
     this.sizes = new ResizeObserver(this.fit);
@@ -31,21 +34,33 @@ export class Fog {
     addEventListener('resize', this.fit);
     this.mouse();
     onState('loading');
-    this.tracker = new Tracker({
-      onReady: () => { if (!this.stopped) onState('ready'); },
-      onFail: () => { if (!this.stopped) { this.show(null); onState('mouse'); } },
-      onFound: (found) => this.found(found),
-    });
+    this.trackers = [
+      new Tracker('hands', {
+        onReady: () => { if (!this.stopped) onState('ready'); },
+        onFail: () => { this.lose(); this.show(null); onState('mouse'); },
+        onFound: (found, at) => this.hand(found[0], at),
+      }),
+      new Tracker('mouths', {every: 200, onFound: (found, at) => this.mouth(found, at)}), // without it, the Blow button still works
+    ];
     this.last = performance.now();
+    this.paceAt = this.last + 1500;
     this.loop();
   }
 
-  newHand() { return {read: steady(3), palm: null, lost: 0}; }
+  // The hand is gone. The next one starts fresh.
+  lose() {
+    this.finger.lift();
+    this.sign = null;
+    // Quick to notice a new sign, slower to believe that there is none.
+    this.read = steady((v) => (v ? 70 : 220));
+    this.smooth = null;
+    this.handAt = 0;
+  }
 
   stop() {
     this.stopped = true;
     cancelAnimationFrame(this.raf);
-    this.tracker.stop();
+    this.trackers.forEach((t) => t.stop());
     this.sizes.disconnect();
     removeEventListener('resize', this.fit);
   }
@@ -54,7 +69,7 @@ export class Fog {
   fit = () => {
     const r = this.view.getBoundingClientRect();
     if (!r.width) return;
-    const w = Math.round(Math.min(MOST, r.width * devicePixelRatio)), h = Math.round(w * r.height / r.width);
+    const w = Math.round(Math.min(most, r.width * devicePixelRatio)), h = Math.round(w * r.height / r.width);
     if (w === this.w && h === this.h) return;
     const old = this.thick;
     this.thick = canvas(w, h);
@@ -64,7 +79,7 @@ export class Fog {
     this.seen = null;
   };
 
-  get brushes() { return [this.pen, ...this.hands.map((h) => h.brush)]; }
+  get brushes() { return [this.pen, this.finger]; }
 
   // --- changing the fog. Positions are in canvas pixels.
   // Fog is added, never mixed in, so it always ends up perfectly even and leaves no old marks.
@@ -112,32 +127,45 @@ export class Fog {
     return {x: ((1 - p.x) * w - sx) * this.w / sw, y: (p.y * h - sy) * this.h / sh};
   }
 
-  found({hands, mouths}) {
-    const seen = hands.map((p) => ({p, tool: readHand(p), c: this.place(p[9])}));
-    let shown = null;
-    for (const h of this.hands) {
-      // Follow the nearest hand, so two hands don't swap places.
-      seen.sort((a, b) => h.palm ? Math.hypot(a.c.x - h.palm.x, a.c.y - h.palm.y) - Math.hypot(b.c.x - h.palm.x, b.c.y - h.palm.y) : 0);
-      const f = seen.shift();
-      if (!f) {
-        if (++h.lost > 4) { h.brush.lift(); Object.assign(h, this.newHand()); }
-        continue;
-      }
-      const tool = h.read(f.tool);
-      if (tool) h.brush.to(tool, tool === 'point' ? this.place(f.p[8]) : f.c); else h.brush.lift();
-      Object.assign(h, {palm: f.c, lost: 0});
-      shown ??= tool;
+  hand(h, at) {
+    // A hand may be missed for a moment, in a fast move for example, without ending the line.
+    if (!h) { if (this.handAt && at - this.handAt > 250) { this.lose(); this.show(null); } return; }
+    this.handAt = at;
+    const seen = readHand(h.world, this.sign), sign = this.read(seen, at);
+    if (sign !== this.sign) { this.sign = sign; this.smooth = null; }
+    if (!sign) this.finger.lift();
+    // Unsure, or changing to another sign: wait, don't draw.
+    else if (seen === sign) {
+      const p = this.place(h.points[sign === 'point' ? 8 : 9]), k = WIDE / this.w;
+      this.smooth ??= smoother(1.6, .012);
+      const [x, y] = this.smooth([p.x * k, p.y * k], at);
+      this.finger.to(sign, {x: x / k, y: y / k});
     }
-    if (mouths && this.blowing(mouths.map((m, i) => this.mouths[i](m)).includes(true))) this.breath = Math.max(this.breath, .35);
-    this.show(this.breath > 0 ? 'blow' : shown);
+    this.show(this.breath > 0 ? 'blow' : sign);
+  }
+
+  mouth(mouths, at) {
+    if (!this.blowing(mouths.slice(0, 2).map((m, i) => this.mouths[i](m)).includes(true), at)) return;
+    this.breath = Math.max(this.breath, .35);
+    this.show('blow');
   }
 
   show(tool) { if (tool !== this.shown) { this.shown = tool; this.onTool(tool); } }
+
+  // When the screen can't keep up, the fog is drawn a little smaller. It is soft anyway.
+  pace(ms, now) {
+    if (ms > 200) return; // the tab was in the background
+    this.took = this.took ? this.took + (ms - this.took) * .05 : ms;
+    if (now < this.paceAt) return;
+    this.paceAt = now + 1000;
+    if (this.took > 21 && most > LEAST) { most = Math.max(LEAST, Math.round(Math.min(most, this.w) * .75)); this.took = 0; this.fit(); }
+  }
 
   loop = () => {
     if (this.stopped) return;
     this.raf = requestAnimationFrame(this.loop);
     const now = performance.now(), dt = Math.min(.1, (now - this.last) / 1000), {video} = cam;
+    this.pace(now - this.last, now);
     this.last = now;
     for (const b of this.brushes) b.step(dt);
     if (this.breath > 0) { this.fill(dt * 1.8); this.breath -= dt; }
@@ -145,7 +173,8 @@ export class Fog {
     this.mist += dt * 7;
     if (this.mist >= 1) { this.fill(Math.floor(this.mist) / 255); this.mist %= 1; }
     const fresh = cam.on && video.readyState >= 2 && video.currentTime !== this.seen;
-    if (fresh) { this.seen = video.currentTime; this.blur(); this.tracker.look(now); }
+    if (fresh) { this.seen = video.currentTime; this.blur(); }
+    for (const t of this.trackers) t.look(now);
     if (fresh || this.changed) this.draw();
   };
 

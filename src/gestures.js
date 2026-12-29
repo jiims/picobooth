@@ -1,16 +1,18 @@
 // Reads a hand from its 21 points, and a blowing mouth from the face scores.
 const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
 
-// A finger is out when its tip is clearly further from the wrist than its middle joint.
-const FINGERS = [[8, 6], [12, 10], [16, 14], [20, 18]];
+// How straight a finger is: the distance from knuckle to tip over the length of its bones. About 1
+// when it is out and under .6 when it is folded, whichever way the hand is turned.
+const straight = (p, k) => far(p[k], p[k + 3]) / (far(p[k], p[k + 1]) + far(p[k + 1], p[k + 2]) + far(p[k + 2], p[k + 3]));
 
-export function readHand(p) {
-  const wrist = p[0];
-  const out = FINGERS.map(([tip, joint]) => far(p[tip], wrist) > far(p[joint], wrist) * 1.12);
-  const count = out.filter(Boolean).length;
-  if (count === 4) return 'open';
-  if (out[0] && !out[2] && !out[3]) return 'point';
-  if (count === 0) return 'fist';
+// `p` is best in metres (the model's world points), so depth counts as much as width. `last` is what
+// the hand was doing: it keeps the benefit of the doubt, so a half-seen finger doesn't end a line.
+export function readHand(p, last = null) {
+  const [index, ...rest] = [5, 9, 13, 17].map((k) => straight(p, k));
+  const out = (v, stay) => v > (stay ? .74 : .84), others = Math.max(rest[1], rest[2]);
+  if (out(index, last === 'open') && rest.filter((v) => out(v, last === 'open')).length === 3) return 'open';
+  if (out(index, last === 'point') && others < (last === 'point' ? .84 : .76) && index - others > .12) return 'point';
+  if ([index, ...rest].every((v) => v < (last === 'fist' ? .8 : .72))) return 'fist';
   return null;
 }
 
@@ -29,13 +31,15 @@ export function breath() {
   };
 }
 
-// Holds the last sure answer until a new one has been seen `need` times in a row.
-export function steady(need = 3) {
-  let now = null, next = null, seen = 0;
-  return (v) => {
-    if (v === now) { next = null; seen = 0; return now; }
-    if (v === next) seen++; else { next = v; seen = 1; }
-    if (seen >= need) { now = v; next = null; seen = 0; }
+// Holds the last sure answer until a new one has lasted `hold` milliseconds. Counting time instead of
+// pictures makes it feel the same on slow and fast computers.
+export function steady(hold) {
+  const NONE = {}; // `null` is an answer too
+  let now = null, next = NONE, since = 0;
+  return (v, at) => {
+    if (v === now) next = NONE;
+    else if (v !== next) { next = v; since = at; }
+    if (v !== now && at - since >= (typeof hold === 'function' ? hold(v) : hold)) { now = v; next = NONE; }
     return now;
   };
 }

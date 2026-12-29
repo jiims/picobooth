@@ -5,11 +5,11 @@ import {state, newRoll} from './state.js';
 import {$, toast} from './ui.js';
 import {start, allow, setup} from './screens/before.js';
 import {cute, classic, vintage} from './screens/shoot.js';
-import {develop, banner, finish} from './screens/after.js';
+import {develop, border, finish} from './screens/after.js';
 import {fog} from './screens/fog.js';
 
-const SCREENS = {start, allow, setup, cute, classic, vintage, develop, banner, finish, fog};
-const CAMERA = ['setup', 'cute', 'classic', 'vintage', 'fog'], PHOTOS = ['develop', 'banner', 'finish'];
+const SCREENS = {start, allow, setup, cute, classic, vintage, develop, border, finish, fog};
+const CAMERA = ['setup', 'cute', 'classic', 'vintage', 'fog'], PHOTOS = ['develop', 'border', 'finish'];
 
 const stage = $('#stage');
 document.documentElement.style.setProperty('--zig', zig(34, 9));

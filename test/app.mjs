@@ -47,7 +47,11 @@ const cute = (n, size) => visit(`cute${n}`, size, async (page, shot) => {
   if (n === 4) await shot('start');
   await setUp(page, [`[data-shots="${n}"]`, '[data-timer="3"]']);
   await page.waitForTimeout(2500);
-  if (n === 4) await shot('setup');
+  if (n === 4) {
+    await page.click('[data-effect=cat]');
+    await page.waitForTimeout(3500);
+    await shot('setup');
+  }
   await page.click('#go');
   await page.waitForSelector('#count:not([hidden])', {timeout: 60000});
   if (n === 4) await page.waitForSelector('.st.got', {timeout: 9000}); // one by the timer, the rest by hand
@@ -60,13 +64,16 @@ const cute = (n, size) => visit(`cute${n}`, size, async (page, shot) => {
   await page.waitForSelector('.sheet canvas');
   await page.click(`[data-banner=${{1: 'love', 2: 'boba', 4: 'festival', 6: 'moon', 8: 'lucky'}[n]}]`);
   await page.waitForTimeout(900);
-  await shot('banner');
-  await page.click(n === 2 ? '#none' : '[data-go=finish]');
-  await page.waitForSelector('.sheet canvas');
-  await page.waitForTimeout(900);
-  await shot('finish');
+  await shot('border');
+  if (n === 2) { await page.click('[data-banner=none]'); assert.ok(await page.isDisabled('[data-border=banner]')); }
   if (n === 6) await page.click('[data-border=gingham]');
+  await page.click('#next');
+  await page.waitForSelector('.sheet canvas');
+  await page.waitForTimeout(2500);
+  await page.click(`[data-effect=${{1: 'bunny', 2: 'hearts', 4: 'cat', 6: 'bear', 8: 'eyes'}[n]}]`);
   if (n === 8) await page.click('[data-filter=mono]');
+  await page.waitForTimeout(1200);
+  await shot('finish');
   await page.waitForTimeout(700);
   assert.match(await download(page, '#strip', `cute${n}-strip`), /^picobooth-.*\.png$/);
   if (n === 4) assert.match(await download(page, '#clip', 'cute4-clip'), /\.(mp4|webm)$/);
@@ -87,14 +94,18 @@ const classic = (n, size) => visit(`classic${n}`, size, async (page, shot) => {
   await page.waitForSelector('.sheet canvas');
   if (n === 4) {
     await page.click('[data-take="1"]');
-    assert.ok(await page.isDisabled('#strip'));
+    assert.ok(await page.isDisabled('#next'));
     await page.click('[data-take="6"]');
     await page.click('[data-take="7"]'); // a fifth pick is refused
     assert.equal(await page.locator('.t.on').count(), 4);
   }
   await page.waitForTimeout(600);
+  await page.click('[data-border=white]');
+  await shot('border');
+  await page.click('#next');
+  await page.waitForTimeout(1500);
+  await page.click('[data-filter=mono]');
   await shot('finish');
-  await page.click('[data-border=white]'); await page.click('[data-filter=mono]');
   await page.waitForTimeout(500);
   await download(page, '#strip', `classic${n}-strip`);
 });
@@ -109,10 +120,14 @@ const vintage = (n, size) => visit(`vintage${n}`, size, async (page, shot) => {
   await page.click('#see');
   await page.waitForTimeout(2500);
   await shot('develop');
-  await page.click('[data-go=finish]');
+  await page.click('[data-go=border]');
   await page.waitForTimeout(900);
+  await page.click('[data-border=dark]');
+  await shot('border');
+  await page.click('#next');
+  await page.waitForTimeout(1500);
+  await page.click('[data-filter=sepia]');
   await shot('finish');
-  await page.click('[data-filter=sepia]'); await page.click('[data-border=dark]');
   await page.waitForTimeout(500);
   await download(page, '#strip', `vintage${n}-strip`);
   await page.click('#again');

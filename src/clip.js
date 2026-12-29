@@ -27,7 +27,7 @@ export class Clip {
   get possible() { return typeof MediaRecorder !== 'undefined' && TYPES.some((t) => MediaRecorder.isTypeSupported(t)); }
 
   // Returns {blob, ext}. The strip is shown at the end.
-  async make({colour, ink, strip, progress}) {
+  async make({colour, strip, progress}) {
     const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
     // Very long sessions keep every second or third picture.
     const step = Math.max(1, Math.ceil(this.shots.length / MOST));
@@ -35,7 +35,6 @@ export class Clip {
     const c = Object.assign(document.createElement('canvas'), {width: 720, height: 540}), x = c.getContext('2d');
     const ground = () => {
       x.fillStyle = colour; x.fillRect(0, 0, 720, 540);
-      x.fillStyle = ink; x.font = '30px "Dela Gothic One"'; x.textAlign = 'center'; x.textBaseline = 'middle';
     };
     ground();
     const rec = new MediaRecorder(c.captureStream(FPS * 2), {mimeType, videoBitsPerSecond: 5e6});
@@ -49,9 +48,8 @@ export class Clip {
       const im = shots[i] && await createImageBitmap(shots[i]);
       ground();
       if (im) {
-        x.drawImage(im, 32, 32, 656, 410);
+        x.drawImage(im, 24, 60, 672, 420);
         im.close();
-        x.fillText('picobooth', 360, 492);
       } else {
         const k = Math.min(656 / strip.width, 492 / strip.height);
         x.drawImage(strip, 360 - strip.width * k / 2, 270 - strip.height * k / 2, strip.width * k, strip.height * k);
