@@ -1,5 +1,10 @@
 # What changed
 
+## 1.3.1
+
+- Big mouth stretches your smile out wide instead of bulging like a fish eye, and leaves your nose and eyes alone
+- Big eyes has clear red lipstick now, on thin lips too
+
 ## 1.3.0
 
 - Big eyes is now the full print club look: large round eyes, a slim face, a small nose and chin, soft skin, pink cheeks and red lips

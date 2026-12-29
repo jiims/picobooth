@@ -74,29 +74,36 @@ vec4 club(vec2 q) {
   float shade = bell((q - eyeA - vec2(-.07, .05)) / vec2(.12, .06)) + bell((q - eyeB - vec2(.07, .05)) / vec2(.12, .06));
   c = mix(c, c * vec3(1., .72, .72), min(1., shade) * .5);
   if (abs(s.y - lips.y) < .3 && abs(s.x - lips.x) < .4) {
-    float lip = smoothstep(-.012, .012, inside(s, outer)) * (1. - smoothstep(-.008, .008, inside(s, inner)));
+    // Full colour right to the edge, so thin lips get as much as full ones, and none on the teeth.
+    float lip = smoothstep(-.009, .001, inside(s, outer)) * (1. - smoothstep(.003, .012, inside(s, inner)));
     float light = dot(c, vec3(.3, .59, .11));
-    c = mix(c, vec3(light * 1.15 + .12, light * .28, light * .34), lip * .72);
+    c = mix(c, vec3(.76, .04, .09) * (.42 + light * 1.1) + .25 * max(0., light - .6), lip * .92);
   }
   float seen = max(smoothstep(0., .002, distance(s, q)), max(skin, min(1., shade)));
   return vec4(c, seen);
 }
 
-// Slow in the middle and quick near the edge e: a is how much of the picture the middle gets.
-float squeeze(float t, float a, float p) { t = min(t, 1.); return a * t + (1. - a) * pow(t, p); }
-
-// Big mouth: the smile runs almost from ear to ear, and the eyes make room for it.
+// Big mouth: the smile is pulled out sideways, almost from ear to ear. Every part of the mouth is
+// stretched by the same amount, so that it gets wide and does not bulge. The cheeks beside it make
+// room, and the nose and the eyes stay as they are.
 vec4 grin(vec2 q) {
-  vec2 d = q - lips, far = abs(d);
-  float edge = .56, want = .44, t = want / edge, tp = pow(t, 5.);
-  // The same final width for a small mouth and a wide smile.
-  float a = clamp((min(half_ * 1.04, want) / edge - tp) / (t - tp), .34, .95);
-  float up = lips.y + .2, down = (chin.y - lips.y) * 1.5, tall = d.y < 0. ? up : down;
-  float nx = far.x / edge, ny = far.y / tall;
-  float sx = edge * squeeze(nx, a, 5.) - far.x, sy = tall * squeeze(ny, d.y < 0. ? .46 : .5, 2.4) - far.y;
-  if (nx > 1.) sx = 0.;
-  if (ny > 1.) sy = 0.;
-  vec2 s = q + sign(d) * vec2(sx * (1. - smoothstep(.3, 1., ny)), sy * (1. - smoothstep(.45, 1., nx)));
+  vec2 d = q - lips;
+  float x = abs(d.x), wide = clamp(.4, half_ * 1.3, half_ * 2.1), edge = wide + .26, from = half_ / wide;
+  // Straight up to the corner of the mouth, then a smooth curve that ends where nothing moves.
+  float t = clamp((x - wide) / (edge - wide), 0., 1.), t2 = t * t, t3 = t2 * t, room = edge - wide;
+  float sx = x < wide ? x * from
+    : (2. * t3 - 3. * t2 + 1.) * half_ + (t3 - 2. * t2 + t) * room * from + (3. * t2 - 2. * t3) * edge + (t3 - t2) * room;
+  if (x > edge) sx = x;
+  // Above, it stops under the nose, and higher up beside it. Below, it fades out towards the chin.
+  float gap = lips.y - nose.y, side = smoothstep(.1, .3, x);
+  float above = 1. - smoothstep(gap * mix(.3, .55, side), gap * mix(.85, 1.7, side), -d.y);
+  float below = 1. - smoothstep((chin.y - lips.y) * .15, (chin.y - lips.y) * 1.6, d.y);
+  float k = d.y < 0. ? above : below;
+  vec2 s = q;
+  s.x = lips.x + sign(d.x) * mix(x, sx, k);
+  // A little taller too, or the teeth would look flat.
+  float tall = d.y < 0. ? gap * .8 : (chin.y - lips.y) * .95, y = min(1., abs(d.y) / tall);
+  s.y -= d.y * .2 * (1. - y * y) * (1. - y * y) * (1. - smoothstep(wide, edge, x));
   return vec4(at(s), smoothstep(0., .002, distance(s, q)));
 }
 
@@ -164,7 +171,7 @@ export function warp(source, mirror, kind, faces, w, h, fine) {
     gl.uniform2fv(at('inner'), f.inner.flatMap(own));
     // Only the pixels around this face are worked out.
     const [lx, ly] = own(f.mouth), cy = own(f.p.chin)[1];
-    const [l, t, r, b] = kind === 'eyes' ? [lx - .95, -.5, lx + .95, cy + .45] : [lx - .56, -.2, lx + .56, ly + (cy - ly) * 1.5];
+    const [l, t, r, b] = kind === 'eyes' ? [lx - .95, -.5, lx + .95, cy + .45] : [lx - .7, own(f.p.nose)[1] - .3, lx + .7, ly + (cy - ly) * 1.6];
     gl.uniform4f(at('box'), l, t, r, b);
     const spots = [[l, t], [r, t], [l, b], [r, b]].map(([x, y]) => [mid.x + f.u * (x * cos - y * sin), mid.y + f.u * (x * sin + y * cos)]);
     const xs = spots.map((s) => s[0]), ys = spots.map((s) => s[1]), left = Math.floor(Math.min(...xs)), low = Math.ceil(Math.max(...ys));
