@@ -1,5 +1,11 @@
 # What changed
 
+## 1.3.0
+
+- Big eyes is now the full print club look: large round eyes, a slim face, a small nose and chin, soft skin, pink cheeks and red lips
+- Big mouth is now a huge smile across the whole lower face, with the eyes squeezed above it
+- The chubby effect is gone
+
 ## 1.2.1
 
 - Set up says when a face effect is still loading, which can take a moment the first time

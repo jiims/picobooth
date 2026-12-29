@@ -23,7 +23,7 @@ The people in these pictures are drawings.
 ## What it does
 
 - Three themes: Cute, Classic and Vintage. Each one shoots in its own way and has its own borders and filters
-- Face effects that follow you live: cat, bunny and bear ears, hearts, big eyes, a big mouth and chubby cheeks. You can change them after the photos too
+- Face effects that follow you live: cat, bunny and bear ears, hearts, print club big eyes and a big mouth. You can change them after the photos too
 - Strips have no logo or branding on them
 - A stop-motion clip of the whole session, saved as a video
 - Shows what the strip will crop before the photo is taken

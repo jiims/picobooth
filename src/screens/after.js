@@ -226,7 +226,7 @@ export const finish = () => {
     ground: skin.last,
     html: `${strip(skin.lastSide)}${corner(back('border', 'Borders'))}
 ${side(`${head('Finishing touches', old ? 50 : 46)}${sub(old ? 'Tone' : 'Filter', 30)}${row(Math.max(4, n), 16, skin.filters.map((k) => filterButton(k, 112, state.theme === 'classic' && k === 'natural' ? 'Colour' : undefined)).join(''))}
-${sub('Face effect', 32)}${row(8, 10, Object.entries(EFFECTS).map(effectButton).join(''))}<p id="noface" hidden style="margin-top:12px;font-size:17px">No face found in the first photo, so effects may not show.</p>
+${sub('Face effect', 32)}${row(7, 14, Object.entries(EFFECTS).map(effectButton).join(''))}<p id="noface" hidden style="margin-top:12px;font-size:17px">No face found in the first photo, so effects may not show.</p>
 <div style="display:flex;gap:16px;margin-top:40px"><button type="button" id="strip" class="btn d ${skin.button || ''}" style="height:86px;flex:1.3;font-size:25px">${ic.down}<span>Save strip</span></button><button type="button" id="clip" class="btn milk d" style="--edge:${skin.lastEdge};height:86px;flex:1;font-size:21px">${ic.play}<span>Save clip</span></button><button type="button" id="again" class="btn milk d" style="--edge:${skin.lastEdge};height:86px;flex:1;font-size:21px">${ic.redo}New strip</button></div>`)}`,
     mount(root, go) {
       const update = preview($('.sheet', root), spot()), ready = thumbs(root);

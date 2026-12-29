@@ -72,7 +72,7 @@ const cute = (n, size) => visit(`cute${n}`, size, async (page, shot) => {
   await page.click('#next');
   await page.waitForSelector('.sheet canvas');
   await page.waitForTimeout(2500);
-  await page.click(`[data-effect=${{1: 'bunny', 2: 'hearts', 4: 'cat', 6: 'bear', 8: 'eyes'}[n]}]`);
+  await page.click(`[data-effect=${{1: 'mouth', 2: 'hearts', 4: 'cat', 6: 'bear', 8: 'eyes'}[n]}]`);
   if (n === 8) await page.click('[data-filter=mono]');
   await page.waitForTimeout(1200);
   await shot('finish');
