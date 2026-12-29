@@ -1,5 +1,10 @@
 # What changed
 
+## 1.4.0
+
+- A new big mouth: the face turns into plain skin, with your real eyes and lips cut out, made huge and pasted on top. They blink and talk with you
+- Big eyes and big mouth stay in place when you move, because each picture is drawn from the same moment it was measured
+
 ## 1.3.2
 
 - Big mouth hides the nose, and the wide smile sits right under the eyes

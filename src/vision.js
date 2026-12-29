@@ -20,10 +20,10 @@ function open(kind, delegate, onMessage) {
 const best = {};
 
 // Follows hands, mouths or faces in the camera picture. Calls `onReady` once, `onFound` with what was
-// found and when the picture was taken, and `onFail` if this computer can't do it.
+// found and when the picture was taken, `onTake` just before a picture is taken, and `onFail` if this computer can't do it.
 export class Tracker {
-  constructor(kind, {onReady, onFound, onFail, every = 0}) {
-    Object.assign(this, {kind, onFound, every, next: 0, seen: -1});
+  constructor(kind, {onReady, onFound, onFail, onTake, every = 0}) {
+    Object.assign(this, {kind, onFound, onTake, every, next: 0, seen: -1});
     this.now = this.begin(best[kind] || 'CPU', () => {
       onReady?.();
       // Mouths are looked at so seldom that the processor is always fine.
@@ -76,6 +76,7 @@ export class Tracker {
     if (!free.includes(this.now)) return;
     this.seen = video.currentTime;
     this.next = now + this.every;
+    this.onTake?.();
     for (const one of free) this.send(one, now);
   }
 

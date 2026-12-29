@@ -13,15 +13,23 @@ export const EFFECTS = {
 };
 
 // The points the effects use, by their number in the face model.
-const AT = {top: 10, chin: 152, sideA: 234, sideB: 454, nose: 4, base: 2, eyeA1: 33, eyeA2: 133, eyeB1: 362, eyeB2: 263, mouthA: 61, mouthB: 291, lipTop: 0, lipLow: 17, cheekA: 50, cheekB: 280};
+const AT = {top: 10, chin: 152, sideA: 234, sideB: 454, nose: 4, eyeA1: 33, eyeA2: 133, eyeB1: 362, eyeB2: 263, mouthA: 61, mouthB: 291, lipTop: 0, lipLow: 17, cheekA: 50, cheekB: 280};
 // The outer edge of the lips, all the way round.
 const OUTER = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+// The edge of the face, the edge of each eye with its lids, and spots that are nearly always skin.
+const RING = [10, 109, 103, 54, 162, 234, 132, 172, 150, 148, 152, 377, 379, 397, 361, 454, 389, 284, 332, 338];
+const LID_A = [130, 247, 30, 29, 27, 28, 56, 190, 243, 112, 26, 22, 23, 24, 110, 25, 25, 25, 25, 25];
+const LID_B = [359, 467, 260, 259, 257, 258, 286, 414, 463, 341, 256, 252, 253, 254, 339, 255, 255, 255, 255, 255];
+const SKIN = [50, 280, 205, 425, 101, 330, 36, 266, 187, 411, 117, 346, 118, 347, 123, 352, 195, 5, 147, 376];
+const LISTS = {r: RING, a: LID_A, b: LID_B, s: SKIN};
+for (const [k, list] of Object.entries(LISTS)) list.forEach((n, i) => { AT[k + i] = n; });
 OUTER.forEach((n, i) => { AT[`o${i}`] = n; });
 const NAMES = Object.keys(AT);
 
 // Where things are on one face, in pixels. `u` is the width of the face and `turn` its tilt.
 function measure(p) {
   const mid = (a, b) => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2}), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const list = (k) => LISTS[k].map((_, i) => p[k + i]);
   // The picture may be mirrored, so left and right are told apart by where they are.
   const pair = (a, b) => (a.x <= b.x ? [a, b] : [b, a]);
   const eyes = pair(mid(p.eyeA1, p.eyeA2), mid(p.eyeB1, p.eyeB2)), sides = pair(p.sideA, p.sideB);
@@ -30,7 +38,7 @@ function measure(p) {
   const u = Math.max(far(...sides), far(p.top, p.chin) * .72);
   // The highest point of the model is the hairline. Ears belong a little above it.
   const crown = {x: p.top.x + Math.sin(turn) * u * .13, y: p.top.y - Math.cos(turn) * u * .13};
-  return {p, u, turn, crown, eyes, sides, cheeks: pair(p.cheekA, p.cheekB), outer: OUTER.map((_, i) => p[`o${i}`]), mouth: mid(p.lipTop, p.lipLow), far, mid, wide: far(p.mouthA, p.mouthB)};
+  return {p, u, turn, crown, eyes, sides, cheeks: pair(p.cheekA, p.cheekB), outer: OUTER.map((_, i) => p[`o${i}`]), ring: list('r'), lids: pair(p.eyeA1, p.eyeB1)[0] === p.eyeA1 ? [list('a'), list('b')] : [list('b'), list('a')], skin: list('s'), mouth: mid(p.lipTop, p.lipLow), far, mid, wide: far(p.mouthA, p.mouthB)};
 }
 
 // Draws with the face as the ruler: 1 is the width of the face, and up is up for the face.
@@ -141,6 +149,7 @@ let most = 960; // how wide a changed face is drawn, kept for the next time
 export class LiveEffect {
   constructor(view = canvas(1, 1), onFail, onReady) {
     this.view = view;
+    this.kept = canvas(1, 1);
     this.faces = [];
     this.onFail = onFail;
     this.onReady = onReady;
@@ -150,7 +159,7 @@ export class LiveEffect {
   set(effect) {
     this.effect = known(effect) ? effect : null;
     if (this.effect && !this.tracker) {
-      this.tracker = new Tracker('faces', {onReady: () => { this.ready = true; this.onReady?.(); }, onFound: (f, at) => this.found(f, at), onFail: () => { this.stop(); this.onFail?.(); }});
+      this.tracker = new Tracker('faces', {onTake: () => this.take(), onReady: () => { this.ready = true; this.onReady?.(); }, onFound: (f, at) => this.found(f, at), onFail: () => { this.stop(); this.onFail?.(); }});
       this.loop();
     } else if (!this.effect) this.stop();
     this.stale = true;
@@ -158,11 +167,11 @@ export class LiveEffect {
 
   // Keeps each face with its own smoothing by matching it to the nearest one from before.
   found(list, at) {
-    const old = this.faces, next = [];
+    const old = this.faces, next = [], warps = WARPS.includes(this.effect);
     for (const points of list) {
       const face = named(points, true), size = Math.hypot(face.sideA.x - face.sideB.x, face.sideA.y - face.sideB.y);
       const i = old.findIndex((o) => Math.hypot(o.now.nose.x - face.nose.x, o.now.nose.y - face.nose.y) < size);
-      const o = i < 0 ? {smooth: smoother(2, 6)} : old.splice(i, 1)[0];
+      const o = i < 0 ? {smooth: warps ? smoother(6, 20) : smoother(2, 6)} : old.splice(i, 1)[0];
       const flat = o.smooth(NAMES.flatMap((n) => [face[n].x, face[n].y]), at);
       o.now = Object.fromEntries(NAMES.map((n, k) => [n, {x: flat[k * 2], y: flat[k * 2 + 1]}]));
       o.at = at;
@@ -171,6 +180,17 @@ export class LiveEffect {
     // A face that is missed for a moment keeps its ears.
     this.faces = [...next, ...old.filter((o) => at - o.at < 250)];
     this.stale = true;
+    if (warps) this.draw();
+  }
+
+  // Keeps the camera picture that is about to be searched. A changed face is drawn from that same
+  // picture, so the cut always sits exactly on the lips, however fast the face moves.
+  take() {
+    if (!WARPS.includes(this.effect)) return;
+    // Sharper than the screen needs, because the eyes and the mouth are made much bigger.
+    const w = Math.min(Math.round(most * 4 / 3), cam.width), h = Math.round(w * cam.height / cam.width), {kept} = this;
+    if (kept.width !== w || kept.height !== h) { kept.width = w; kept.height = h; }
+    kept.getContext('2d').drawImage(cam.video, 0, 0, w, h);
   }
 
   // When the screen can't keep up, a changed face is drawn a little smaller. Photos never are.
@@ -187,20 +207,22 @@ export class LiveEffect {
   loop = () => {
     this.raf = requestAnimationFrame(this.loop);
     this.tracker.look(performance.now());
-    const warps = WARPS.includes(this.effect), fresh = cam.video.currentTime !== this.seen;
+    const warps = WARPS.includes(this.effect);
     this.pace(performance.now(), warps);
-    // A changed face is drawn once for every new camera picture, the rest when the face moves.
-    if (warps && this.faces.length ? !fresh : !this.stale) return;
-    this.seen = cam.video.currentTime;
+    if (this.stale && !warps) this.draw();
+  };
+
+  draw() {
     this.stale = false;
-    const {view} = this, w = Math.min(warps ? most : 960, cam.width), h = Math.round(w * cam.height / cam.width);
+    const {view, kept} = this, warps = WARPS.includes(this.effect), w = Math.min(warps ? most : 960, cam.width), h = Math.round(w * cam.height / cam.width);
     if (!w) return;
     if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
     const x = view.getContext('2d');
     x.clearRect(0, 0, w, h);
     if (!this.faces.length) return;
-    paint(x, this.effect, this.faces.map((f) => f.now), cam.video, true);
-  };
+    if (warps) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(kept, 0, 0, w, h); x.restore(); }
+    paint(x, this.effect, this.faces.map((f) => f.now), kept, true);
+  }
 
   stop() {
     cancelAnimationFrame(this.raf);

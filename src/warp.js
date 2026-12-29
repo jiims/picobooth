@@ -8,7 +8,11 @@ uniform vec4 box;                  // the part of the face that changes: left, t
 uniform float fine;                // how many neighbours the skin is mixed with
 uniform vec2 eyeA, eyeB, nose, lips, chin;
 uniform float half_;               // half the width of the mouth
-uniform float lipTop, lipLow, base; // how high the lips and the underside of the nose are
+uniform vec2 place, grow;          // where the big mouth goes, and how much bigger it is
+uniform vec2 placeA, placeB;       // the same for the eyes
+uniform float growA, growB, middle; // middle is half way between the sides of the face
+uniform vec2 ring[20], lidA[20], lidB[20]; // the edges of the face and of the eyes with their lids
+uniform sampler2D tones;           // the colour of the skin, left and right
 uniform vec2 outer[20];            // the edge of the lips
 
 vec3 at(vec2 q) {
@@ -80,74 +84,118 @@ vec4 club(vec2 q) {
   return vec4(c, seen);
 }
 
-// Runs from a to b while x runs from x0 to x1, starting as steep as m0 and ending as steep as m1.
-float ease(float x, float x0, float x1, float a, float b, float m0, float m1) {
-  float w = x1 - x0, t = clamp((x - x0) / w, 0., 1.), t2 = t * t, t3 = t2 * t;
-  return (2. * t3 - 3. * t2 + 1.) * a + (t3 - 2. * t2 + t) * w * m0 + (3. * t2 - 2. * t3) * b + (t3 - t2) * w * m1;
+// How much of a cut-out shows at p: whole inside its edge, and fading out softly just past it.
+float cut(vec2 p, vec2 v[20], vec2 c, float r, float soft) {
+  return distance(p, c) > r + soft ? 0. : smoothstep(-soft, .002, inside(p, v));
 }
 
-// Big mouth: the smile is pulled out sideways, almost from ear to ear, and sits right under the
-// eyes where the nose was. Every part of the mouth is stretched by the same amount, so that it gets
-// wide and does not bulge.
-const float UNDER = .19, EYES = .05, TALL = 1.2; // where the mouth starts, where the eyes end
-vec4 grin(vec2 q) {
-  float x = abs(q.x - lips.x), wide = clamp(.41, half_ * 1.3, half_ * 2.1), edge = wide + .2;
-  float top = min(UNDER, lipTop - .02), low = top + (lipLow - lipTop) * TALL, end = chin.y + .4;
-  // Up and down: the eyes stay, the mouth moves up, and the chin follows it.
-  float y = q.y;
-  if (y > EYES && y < top) y = ease(y, EYES, top, EYES, lipTop, 1., 1. / TALL);
-  else if (y >= top && y <= low) y = lipTop + (y - top) / TALL;
-  else if (y > low && y < end) y = ease(y, low, end, lipLow, end, 1. / TALL, 1.);
-  // Sideways: even up to the corner of the mouth, then a smooth curve to where nothing moves.
-  float from = half_ / wide, sx = x < wide ? x * from : x < edge ? ease(x, wide, edge, half_, edge, from, 1.) : x;
-  float k = smoothstep(EYES, top - .02 + .16 * smoothstep(wide, edge, x), q.y) * (1. - smoothstep(mix(top, low, .7), low + .55, q.y));
-  vec2 s = vec2(lips.x + sign(q.x - lips.x) * mix(x, sx, k), mix(y, q.y, smoothstep(wide + .02, wide + .34, x)));
-  vec3 c = at(s);
-  // The nose is covered with skin from the cheeks on both sides of it.
-  float cover = (1. - smoothstep(.6, 1., abs(s.x - mix(nose.x, lips.x, .3)) / mix(.1, .26, smoothstep(.02, .14, s.y)))) * smoothstep(-.02, .1, s.y) * (1. - smoothstep(base, max(base + .02, lipTop - .008), s.y));
-  if (cover > 0.) {
-    vec3 left = vec3(0.), right = vec3(0.);
-    for (int i = 0; i < 6; i++) {
-      float n = float(i), down = mix(.17, base, n / 5.), in_ = .235 + .02 * mod(n, 2.);
-      left += at(vec2(nose.x - in_, down));
-      right += at(vec2(nose.x + in_, down));
-    }
-    c = mix(c, mix(left, right, smoothstep(-.24, .24, s.x - nose.x)) / 6., cover);
+// Big mouth: the face is covered with its own skin colour, and the eyes and the lips are cut out
+// along their edges, made huge and put back on top, past the sides of the face. They are only made
+// bigger, never bent, and they stay live.
+vec4 paste(vec2 q) {
+  // From the front to the back, so that nothing hidden is worked out.
+  vec4 sum = vec4(0.);
+  vec2 p = eyeB + (q - placeB) / growB;
+  float k = cut(p, lidB, eyeB, .16, .024);
+  if (k > 0.) sum = vec4(at(p), 1.) * k;
+  p = eyeA + (q - placeA) / growA;
+  k = sum.a < 1. ? cut(p, lidA, eyeA, .16, .024) * (1. - sum.a) : 0.;
+  if (k > 0.) sum += vec4(at(p), 1.) * k;
+  p = lips + (q - place) / grow;
+  k = sum.a < 1. ? cut(p, outer, lips, half_ + .08, .026) * (1. - sum.a) : 0.;
+  if (k > 0.) sum += vec4(at(p), 1.) * k;
+  if (sum.a >= 1. || abs(q.x - middle) > .62 || q.y > chin.y + .02) return vec4(sum.rgb / max(sum.a, 1e-4), sum.a);
+
+  float deep = inside(q, ring), seen = smoothstep(0., q.y < -.1 ? .03 + min(1., (-.1 - q.y) * 6.) * .08 : .03, deep);
+  vec3 c = at(q);
+  if (seen > 0.) {
+    // One half of the face may be in more light than the other.
+    vec3 skin = mix(texture2D(tones, vec2(.25, .5)).rgb, texture2D(tones, vec2(.75, .5)).rgb, smoothstep(-.45, .45, q.x - middle));
+    // A fringe and hair at the very edge stay in front.
+    float rim = max(smoothstep(-.2, -.28, q.y), 1. - smoothstep(.03, .06, deep));
+    seen *= 1. - rim * smoothstep(.16, .32, distance(c, skin));
+    c = mix(c, skin, seen);
   }
-  return vec4(c, max(cover, smoothstep(0., .002, distance(s, q))));
+  seen *= 1. - sum.a;
+  sum += vec4(c, 1.) * seen;
+  return vec4(sum.rgb / max(sum.a, 1e-4), sum.a);
 }
 
 void main() {
   vec2 p = vec2(gl_FragCoord.x, size.y - gl_FragCoord.y) - mid;
   vec2 q = vec2(dot(p, axis), dot(p, vec2(-axis.y, axis.x))) / u;
   if (q.x < box.x || q.y < box.y || q.x > box.z || q.y > box.w) discard;
-  vec4 c = kind < .5 ? club(q) : grin(q);
+  vec4 c = kind < .5 ? club(q) : paste(q);
   gl_FragColor = vec4(clamp(c.rgb, 0., 1.) * c.a, c.a);
 }`;
 
-let gl = null, at = null;
-function begin() {
-  if (gl && !gl.isContextLost()) return true;
-  gl = document.createElement('canvas').getContext('webgl', {premultipliedAlpha: true, antialias: false, depth: false});
-  if (!gl) return false;
+// Finds the colour of the skin on each half of the face from spots on the cheeks and the nose, sorted
+// from left to right. Spots that are unlike the rest, such as a strand of hair or glasses, count less.
+const TONES = `precision highp float;
+uniform sampler2D pic;
+uniform vec2 spots[20];
+uniform vec2 spot;
+vec3 tone(vec2 p) {
+  vec3 sum = vec3(0.);
+  for (int i = 0; i < 9; i++) sum += texture2D(pic, p + spot * (vec2(mod(float(i), 3.), floor(float(i) / 3.)) - 1.)).rgb;
+  return sum / 9.;
+}
+void main() {
+  vec3 mean = vec3(0.), sum = vec3(0.);
+  float all = 0.;
+  for (int i = 0; i < 20; i++) mean += tone(spots[i]) / 20.;
+  for (int i = 0; i < 20; i++) {
+    vec3 c = tone(spots[i]), d = c - mean;
+    float side = float(i) / 19., w = exp(-dot(d, d) * 60.) * mix(gl_FragCoord.x < 1. ? 1. - side : side, .5, .3) + 1e-4;
+    sum += c * w; all += w;
+  }
+  gl_FragColor = vec4(sum / all, 1.);
+}`;
+
+let gl = null, main = null, tones = null, at = null;
+function build(frag) {
   const program = gl.createProgram();
-  for (const [type, code] of [[gl.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }'], [gl.FRAGMENT_SHADER, FRAG]]) {
+  for (const [type, code] of [[gl.VERTEX_SHADER, 'attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }'], [gl.FRAGMENT_SHADER, frag]]) {
     const s = gl.createShader(type);
     gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(program, s);
     if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s));
   }
+  gl.bindAttribLocation(program, 0, 'p');
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { gl = null; return false; }
-  gl.useProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+  const spots = {};
+  return {program, at: (name) => (spots[name] ??= gl.getUniformLocation(program, name))};
+}
+function texture(unit) {
+  const t = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  return t;
+}
+function begin() {
+  if (gl && !gl.isContextLost()) return true;
+  gl = document.createElement('canvas').getContext('webgl', {premultipliedAlpha: true, antialias: false, depth: false});
+  if (!gl) return false;
+  main = build(FRAG); tones = build(TONES);
+  if (!main || !tones) { gl = null; return false; }
+  at = main.at;
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0);
-  gl.bindAttribLocation(program, 0, 'p');
-  gl.vertexAttribPointer(gl.getAttribLocation(program, 'p'), 2, gl.FLOAT, false, 0, 0);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const row = texture(1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 2, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  tones.frame = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, tones.frame);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, row, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  texture(0);
+  gl.useProgram(main.program);
+  gl.uniform1i(at('tones'), 1);
+  gl.useProgram(tones.program);
+  gl.uniform1i(tones.at('pic'), 0);
   gl.enable(gl.SCISSOR_TEST);
-  at = (name) => gl.getUniformLocation(program, name);
   return true;
 }
 
@@ -157,6 +205,7 @@ export function warp(source, mirror, kind, faces, w, h, fine) {
   if (!begin()) return null;
   const c = gl.canvas;
   if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  gl.useProgram(main.program);
   gl.viewport(0, 0, w, h);
   gl.scissor(0, 0, w, h);
   gl.clearColor(0, 0, 0, 0);
@@ -178,13 +227,37 @@ export function warp(source, mirror, kind, faces, w, h, fine) {
     put('eyeA', f.eyes[0]); put('eyeB', f.eyes[1]); put('nose', f.p.nose); put('lips', f.mouth); put('chin', f.p.chin);
     gl.uniform1f(at('half_'), f.wide / f.u / 2);
     gl.uniform2fv(at('outer'), f.outer.flatMap(own));
-    const lipYs = f.outer.map((p) => own(p)[1]);
-    gl.uniform1f(at('lipTop'), Math.min(...lipYs));
-    gl.uniform1f(at('lipLow'), Math.max(...lipYs));
-    gl.uniform1f(at('base'), own(f.p.base)[1]);
-    // Only the pixels around this face are worked out.
     const [lx, ly] = own(f.mouth), cy = own(f.p.chin)[1];
-    const [l, t, r, b] = kind === 'eyes' ? [lx - .95, -.5, lx + .95, cy + .45] : [lx - .76, -.03, lx + .76, cy + .41];
+    const sideways = own(f.mid(...f.sides))[0];
+    if (kind === 'mouth') {
+      const lipYs = f.outer.map((p) => own(p)[1]), across = f.far(...f.sides) / f.u, mx = sideways;
+      // Wider than the face, whether the mouth is small or smiling, and never too tall when it opens.
+      const wider = Math.min(3.9, 1.2 * f.u / f.wide), taller = Math.min(wider, .7 / (Math.max(...lipYs) - Math.min(...lipYs)));
+      gl.uniform2f(at('grow'), wider, taller);
+      gl.uniform2f(at('place'), (lx + mx) / 2, .5);
+      gl.uniform1f(at('middle'), mx);
+      gl.uniform2fv(at('ring'), f.ring.flatMap(own));
+      f.lids.forEach((lid, i) => {
+        const side = 'AB'[i], eye = lid.map(own), xs = eye.map((p) => p[0]);
+        gl.uniform2fv(at('lid' + side), eye.flat());
+        gl.uniform1f(at('grow' + side), Math.min(4, .68 / (Math.max(...xs) - Math.min(...xs))));
+        gl.uniform2f(at('place' + side), mx + (i ? .46 : -.46) * across, -.2);
+      });
+      gl.useProgram(tones.program);
+      gl.uniform2fv(tones.at('spots'), [...f.skin].sort((a, b) => own(a)[0] - own(b)[0]).flatMap((p) => [mirror ? 1 - p.x / w : p.x / w, p.y / h]));
+      gl.uniform2f(tones.at('spot'), f.u * .012 / w, f.u * .012 / h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, tones.frame);
+      gl.viewport(0, 0, 2, 1);
+      gl.scissor(0, 0, 2, 1);
+      gl.disable(gl.BLEND);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.BLEND);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(main.program);
+    }
+    // Only the pixels around this face are worked out.
+    const [l, t, r, b] = kind === 'eyes' ? [lx - .95, -.5, lx + .95, cy + .45] : [sideways - 1.05, -.62, sideways + 1.05, Math.max(.95, cy + .02)];
     gl.uniform4f(at('box'), l, t, r, b);
     const spots = [[l, t], [r, t], [l, b], [r, b]].map(([x, y]) => [mid.x + f.u * (x * cos - y * sin), mid.y + f.u * (x * sin + y * cos)]);
     const xs = spots.map((s) => s[0]), ys = spots.map((s) => s[1]), left = Math.floor(Math.min(...xs)), low = Math.ceil(Math.max(...ys));
