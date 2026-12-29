@@ -1,0 +1,14 @@
+picobooth uses these, each under its own licence:
+
+MediaPipe Tasks Vision, and the Hand Landmarker, Face Landmarker and Selfie Segmenter models
+in public/models. Copyright The MediaPipe Authors. Apache License 2.0.
+https://github.com/google-ai-edge/mediapipe
+
+Dela Gothic One. Copyright The Dela Gothic Project Authors. SIL Open Font License 1.1.
+https://github.com/syakuzen/DelaGothic
+
+M PLUS Rounded 1c. Copyright The M+ Project Authors. SIL Open Font License 1.1.
+https://fonts.google.com/specimen/M+PLUS+Rounded+1c
+
+Jua. Copyright The Jua Project Authors. SIL Open Font License 1.1.
+https://fonts.google.com/specimen/Jua

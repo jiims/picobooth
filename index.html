@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>picobooth</title>
+<meta name="description" content="A cute photobooth for your laptop webcam. Your photos never leave your computer.">
+<!-- Nothing may be sent anywhere. This also stops the usage log that the hand tracking library sends to Google. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#ffcb2e">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+</head>
+<body>
+<main id="stage"></main>
+<div id="toast" role="status"></div>
+<noscript>picobooth needs JavaScript to use your camera.</noscript>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

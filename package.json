@@ -1,0 +1,25 @@
+{
+  "name": "picobooth",
+  "version": "1.0.0",
+  "description": "A cute photobooth for your laptop webcam",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.js",
+    "test:app": "node test/app.mjs"
+  },
+  "dependencies": {
+    "@fontsource/dela-gothic-one": "^6.0.1",
+    "@fontsource/jua": "^6.0.1",
+    "@fontsource/m-plus-rounded-1c": "^6.0.1",
+    "@mediapipe/tasks-vision": "^1.5.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^8.4.6"
+  }
+}

@@ -1,0 +1,70 @@
+<div align="center">
+
+# picobooth
+
+**A cute photobooth for your laptop webcam.**
+
+[Open picobooth](https://jiims.github.io/picobooth/) · [Report a bug or an idea](../../issues/new)
+
+![The picobooth start page: a snack shop shelf with a Photo booth bag and a Fog mirror bag](docs/start.jpg)
+
+</div>
+
+Pick a bag off the shelf, take your photos and save the strip. It runs in the browser, so there is nothing to install, and your photos never leave your computer.
+
+| | |
+|---|---|
+| ![Shooting with the countdown](docs/shoot.jpg)<br>**Photo strips** of 1, 2, 4, 6 or 8 photos, with a timer or the space bar. | ![Picking a banner](docs/banner.jpg)<br>**Banners** for birthdays, boba runs, festivals and more, or your own picture. |
+| ![Picking the best four in Classic](docs/classic.jpg)<br>**Classic.** Press the button yourself, take up to 8 and keep the best. | ![A black and white strip in the slot](docs/vintage.jpg)<br>**Vintage.** Flashes with no peeking, then the strip develops. |
+| ![Drawing on fogged glass](docs/fog.jpg)<br>**Fog mirror.** Draw on foggy glass with your finger in the air. | ![Setting up](docs/setup.jpg)<br>**Your room or a plain booth** behind you. |
+
+The people in these pictures are drawings.
+
+## What it does
+
+- Three themes: Cute, Classic and Vintage. Each one shoots in its own way and has its own borders and filters
+- A stop-motion clip of the whole session, saved as a video
+- Shows what the strip will crop before the photo is taken
+- Strips are saved as PNG at four times the size on screen
+
+### The fog mirror
+
+| Do this | And the glass |
+|---|---|
+| Point a finger | is drawn on |
+| Open your hand | is wiped clear |
+| Make a fist | is smudged |
+| Blow at the camera | fogs up again |
+
+The mouse works too, with the buttons at the bottom.
+
+## Private by design
+
+The camera picture is used on your computer only. The hand, face and background models come with the app, and the page's own rules stop it from sending anything to another site. The camera turns off when your photos are done.
+
+## Run it yourself
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
+```
+git clone https://github.com/jiims/picobooth
+cd picobooth
+npm install
+npm run dev
+```
+
+`npm run build` puts the finished site in `dist`. It can be hosted anywhere that has https, which browsers need before they share the camera.
+
+A laptop or PC with a webcam and an up to date Chrome, Edge, Firefox or Safari is best. It isn't made for phones.
+
+## Tests
+
+`npm test` checks the strip layouts, filters and gestures. `npm run test:app` opens the built app in Chrome with a pretend webcam and goes through every theme and strip size.
+
+## Making a new version
+
+Raise `version` in `package.json`, write what changed at the top of `CHANGELOG.md`, and push to `main`. The site and the release publish themselves.
+
+## Licence
+
+MIT. See `LICENSE`. The fonts and the models that read hands, faces and backgrounds have their own licences, listed in `NOTICE`.

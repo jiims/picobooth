@@ -1,0 +1,51 @@
+import {ic} from '../art.js';
+import {cam} from '../camera.js';
+import {Fog} from '../fog.js';
+import {$, $$, back, toast, save, toBlob} from '../ui.js';
+
+const TOOLS = [['point', 'Point', 'to draw'], ['open', 'Open hand', 'to wipe'], ['fist', 'Fist', 'to smudge'], ['blow', 'Blow', 'to fog it up']];
+const SAY = {
+  loading: 'Getting ready to see your hands',
+  ready: 'Hold up a finger and draw, or use the mouse',
+  mouse: 'Hand tracking can’t run here, so use the mouse',
+};
+
+export const fog = () => ({
+  ground: '#dfe6ea',
+  html: `
+<div class="d abs" style="left:-3000px;right:-3000px;top:-3000px;height:3084px;background:#e64674;box-shadow:inset 0 -8px 0 #c52f5c"></div>
+<h1 class="d abs" style="left:0;right:0;top:0;height:84px;display:flex;align-items:center;justify-content:center;font-size:38px;color:#fff;text-shadow:0 4px 0 #9c1c45">Fog mirror</h1>
+<div class="abs" style="left:26px;top:18px">${back('start', 'Shelf')}</div>
+<div class="abs" style="left:34px;top:106px;width:1140px;height:668px;border-radius:26px;overflow:hidden;box-shadow:0 0 0 10px #fff,0 0 0 16px #b9c5cc;background:#cfdbe2"><canvas width="1140" height="668" role="img" aria-label="Your camera behind fogged glass" style="position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair"></canvas>
+<div id="say" role="status" class="pill" style="left:50%;top:20px;transform:translateX(-50%);white-space:nowrap"></div>
+<div class="abs" style="left:24px;right:24px;bottom:22px;display:flex;justify-content:space-between;pointer-events:none">${TOOLS.map(([k, name, does]) => `<button type="button" class="gs ${k === 'point' ? 'on' : ''}" data-tool="${k}" ${k === 'blow' ? '' : `aria-pressed="${k === 'point'}"`} style="pointer-events:auto">${ic[k]}<span><b>${name}</b><span>${does}</span></span></button>`).join('')}<button type="button" id="save" class="btn d" style="pointer-events:auto;height:88px;padding:0 26px;font-size:20px">${ic.cam}Save</button></div></div>
+<div aria-hidden="true" class="abs" style="right:30px;top:250px;width:34px;height:330px;border-radius:18px;background:linear-gradient(90deg,#fff,#a9b7bf);box-shadow:0 10px 16px rgba(30,50,60,.35)"></div>`,
+  mount(root) {
+    cam.setBackdrop(null);
+    const view = $('canvas', root), say = $('#say', root), buttons = $$('[data-tool]', root);
+    let calm = 0;
+    const glass = new Fog(view, {
+      onTool(tool) {
+        buttons.forEach((b) => b.classList.toggle('live', b.dataset.tool === tool));
+        if (tool) say.hidden = true;
+      },
+      onState(s) {
+        say.hidden = false;
+        say.textContent = SAY[s];
+        clearTimeout(calm);
+        if (s !== 'loading') calm = setTimeout(() => { say.hidden = true; }, 9000);
+      },
+    });
+    for (const b of buttons) {
+      b.addEventListener('click', () => {
+        if (b.dataset.tool === 'blow') return glass.blow();
+        glass.tool = b.dataset.tool;
+        for (const o of buttons) if (o.dataset.tool !== 'blow') { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
+      });
+    }
+    $('#save', root).addEventListener('click', async () => {
+      try { save(await toBlob(view), 'png'); } catch { toast('The picture couldn’t be saved. Please try again.'); }
+    });
+    return () => { clearTimeout(calm); glass.stop(); };
+  },
+});
