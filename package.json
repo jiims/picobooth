@@ -1,6 +1,6 @@
 {
   "name": "picobooth",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A cute photobooth for your laptop webcam",
   "license": "MIT",
   "private": true,

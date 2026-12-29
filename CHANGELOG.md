@@ -1,5 +1,9 @@
 # What changed
 
+## 1.2.1
+
+- Set up says when a face effect is still loading, which can take a moment the first time
+
 ## 1.2.0
 
 - Face effects: cat, bunny and bear ears, hearts, big eyes, big mouth and chubby cheeks. Pick one before the photos or change it after

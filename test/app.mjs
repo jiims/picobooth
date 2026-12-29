@@ -49,7 +49,9 @@ const cute = (n, size) => visit(`cute${n}`, size, async (page, shot) => {
   await page.waitForTimeout(2500);
   if (n === 4) {
     await page.click('[data-effect=cat]');
-    await page.waitForTimeout(3500);
+    assert.match(await page.textContent('#rFace'), /Loading|Cat/);
+    await page.waitForFunction(() => document.querySelector('#rFace').textContent === 'Cat', null, {timeout: 30000});
+    await page.waitForTimeout(1500);
     await shot('setup');
   }
   await page.click('#go');

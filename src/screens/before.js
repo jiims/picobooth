@@ -105,7 +105,7 @@ ${THEMES.map(([k, name, x, bg, ink, size, frames]) => pick('theme', k, state.the
       set('Theme', NAMES[state.theme]);
       set('Strip', state.shots === 1 ? '1 photo' : `${state.shots} photos`);
       set('Timer', self ? 'You press' : `${state.timer} seconds`);
-      set('Face', EFFECTS[state.effect]);
+      set('Face', state.effect === 'none' || face.ready ? EFFECTS[state.effect] : 'Loading…');
       $('#tt', root).textContent = self ? 'Timer' : 'Time between photos';
       $('#times', root).hidden = self;
       $('#self', root).hidden = !self;
@@ -122,14 +122,14 @@ ${THEMES.map(([k, name, x, bg, ink, size, frames]) => pick('theme', k, state.the
       }
     });
     $('#go', root).addEventListener('click', () => { newRoll(); go(state.theme); });
-    update();
     const face = new LiveEffect($('.over', root), () => {
       state.effect = 'none';
       choose(root, 'effect', 'none');
       update();
       toast('Face effects can’t run in this browser.');
-    });
+    }, () => update());
     face.set(state.effect);
+    update();
     const stop = cam.show($('.cam', root));
     return () => { face.stop(); stop(); };
   },

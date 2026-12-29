@@ -153,17 +153,19 @@ export function dress(photo, effect) {
 // The effect over the live camera. It has a clear canvas of its own, so the camera stays an ordinary
 // video and costs nothing extra when there is no effect.
 export class LiveEffect {
-  constructor(view = canvas(1, 1), onFail) {
+  constructor(view = canvas(1, 1), onFail, onReady) {
     this.view = view;
     this.faces = [];
     this.onFail = onFail;
+    this.onReady = onReady;
+    this.ready = false; // the first time, the face model still has to be downloaded
     this.plain = canvas(1, 1);
   }
 
   set(effect) {
     this.effect = DRAW[effect] ? effect : null;
     if (this.effect && !this.tracker) {
-      this.tracker = new Tracker('faces', {onFound: (f, at) => this.found(f, at), onFail: () => { this.stop(); this.onFail?.(); }});
+      this.tracker = new Tracker('faces', {onReady: () => { this.ready = true; this.onReady?.(); }, onFound: (f, at) => this.found(f, at), onFail: () => { this.stop(); this.onFail?.(); }});
       this.loop();
     } else if (!this.effect) this.stop();
     this.stale = true;
