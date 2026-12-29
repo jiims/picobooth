@@ -1,5 +1,10 @@
 # What changed
 
+## 1.3.2
+
+- Big mouth hides the nose, and the wide smile sits right under the eyes
+- Big eyes has no lipstick any more. Lips keep their own colour
+
 ## 1.3.1
 
 - Big mouth stretches your smile out wide instead of bulging like a fish eye, and leaves your nose and eyes alone

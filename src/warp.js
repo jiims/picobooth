@@ -8,7 +8,8 @@ uniform vec4 box;                  // the part of the face that changes: left, t
 uniform float fine;                // how many neighbours the skin is mixed with
 uniform vec2 eyeA, eyeB, nose, lips, chin;
 uniform float half_;               // half the width of the mouth
-uniform vec2 outer[20], inner[20]; // the edges of the lips
+uniform float lipTop, lipLow, base; // how high the lips and the underside of the nose are
+uniform vec2 outer[20];            // the edge of the lips
 
 vec3 at(vec2 q) {
   vec2 p = (mid + u * (axis * q.x + vec2(-axis.y, axis.x) * q.y)) / size;
@@ -37,7 +38,7 @@ float inside(vec2 p, vec2 v[20]) {
   return s * sqrt(d);
 }
 
-// Print club: big round eyes, a small nose and chin, soft skin and a little make-up.
+// Print club: big round eyes, a small nose and chin, soft skin and pink cheeks.
 vec4 club(vec2 q) {
   vec2 s = q;
   // The jaw comes in and the chin comes up.
@@ -57,6 +58,8 @@ vec4 club(vec2 q) {
   vec2 face = (s - vec2(lips.x * .5, chin.y * .4)) / vec2(.52, chin.y * .4 + .4);
   float skin = 1. - smoothstep(.75, 1.05, length(face));
   if (skin > 0.) {
+    // The lips keep their own colour.
+    float lip = abs(s.y - lips.y) < .3 && abs(s.x - lips.x) < .4 ? smoothstep(-.02, .01, inside(s, outer)) : 0.;
     float all = 1.;
     for (int i = 0; i < 16; i++) {
       if (float(i) >= fine) break;
@@ -66,45 +69,52 @@ vec4 club(vec2 q) {
       sum += n * w; all += w;
     }
     c = mix(c, sum / all, .85 * skin);
-    c = mix(c, 1. - (1. - c) * (1. - c * .32), skin); // a soft light, whatever the skin colour
+    c = mix(c, 1. - (1. - c) * (1. - c * .32), skin * (1. - lip)); // a soft light, whatever the skin colour
   }
   float pink = bell((s - vec2(eyeA.x - .03, nose.y - .05)) / vec2(.13, .1)) + bell((s - vec2(eyeB.x + .03, nose.y - .05)) / vec2(.13, .1));
   c = mix(c, c * vec3(1.05, .74, .78) + vec3(.03, 0., .01), min(1., pink) * .6 * skin);
   // A red shade under and beside the eyes.
   float shade = bell((q - eyeA - vec2(-.07, .05)) / vec2(.12, .06)) + bell((q - eyeB - vec2(.07, .05)) / vec2(.12, .06));
   c = mix(c, c * vec3(1., .72, .72), min(1., shade) * .5);
-  if (abs(s.y - lips.y) < .3 && abs(s.x - lips.x) < .4) {
-    // Full colour right to the edge, so thin lips get as much as full ones, and none on the teeth.
-    float lip = smoothstep(-.009, .001, inside(s, outer)) * (1. - smoothstep(.003, .012, inside(s, inner)));
-    float light = dot(c, vec3(.3, .59, .11));
-    c = mix(c, vec3(.76, .04, .09) * (.42 + light * 1.1) + .25 * max(0., light - .6), lip * .92);
-  }
   float seen = max(smoothstep(0., .002, distance(s, q)), max(skin, min(1., shade)));
   return vec4(c, seen);
 }
 
-// Big mouth: the smile is pulled out sideways, almost from ear to ear. Every part of the mouth is
-// stretched by the same amount, so that it gets wide and does not bulge. The cheeks beside it make
-// room, and the nose and the eyes stay as they are.
+// Runs from a to b while x runs from x0 to x1, starting as steep as m0 and ending as steep as m1.
+float ease(float x, float x0, float x1, float a, float b, float m0, float m1) {
+  float w = x1 - x0, t = clamp((x - x0) / w, 0., 1.), t2 = t * t, t3 = t2 * t;
+  return (2. * t3 - 3. * t2 + 1.) * a + (t3 - 2. * t2 + t) * w * m0 + (3. * t2 - 2. * t3) * b + (t3 - t2) * w * m1;
+}
+
+// Big mouth: the smile is pulled out sideways, almost from ear to ear, and sits right under the
+// eyes where the nose was. Every part of the mouth is stretched by the same amount, so that it gets
+// wide and does not bulge.
+const float UNDER = .19, EYES = .05, TALL = 1.2; // where the mouth starts, where the eyes end
 vec4 grin(vec2 q) {
-  vec2 d = q - lips;
-  float x = abs(d.x), wide = clamp(.4, half_ * 1.3, half_ * 2.1), edge = wide + .26, from = half_ / wide;
-  // Straight up to the corner of the mouth, then a smooth curve that ends where nothing moves.
-  float t = clamp((x - wide) / (edge - wide), 0., 1.), t2 = t * t, t3 = t2 * t, room = edge - wide;
-  float sx = x < wide ? x * from
-    : (2. * t3 - 3. * t2 + 1.) * half_ + (t3 - 2. * t2 + t) * room * from + (3. * t2 - 2. * t3) * edge + (t3 - t2) * room;
-  if (x > edge) sx = x;
-  // Above, it stops under the nose, and higher up beside it. Below, it fades out towards the chin.
-  float gap = lips.y - nose.y, side = smoothstep(.1, .3, x);
-  float above = 1. - smoothstep(gap * mix(.3, .55, side), gap * mix(.85, 1.7, side), -d.y);
-  float below = 1. - smoothstep((chin.y - lips.y) * .15, (chin.y - lips.y) * 1.6, d.y);
-  float k = d.y < 0. ? above : below;
-  vec2 s = q;
-  s.x = lips.x + sign(d.x) * mix(x, sx, k);
-  // A little taller too, or the teeth would look flat.
-  float tall = d.y < 0. ? gap * .8 : (chin.y - lips.y) * .95, y = min(1., abs(d.y) / tall);
-  s.y -= d.y * .2 * (1. - y * y) * (1. - y * y) * (1. - smoothstep(wide, edge, x));
-  return vec4(at(s), smoothstep(0., .002, distance(s, q)));
+  float x = abs(q.x - lips.x), wide = clamp(.41, half_ * 1.3, half_ * 2.1), edge = wide + .2;
+  float top = min(UNDER, lipTop - .02), low = top + (lipLow - lipTop) * TALL, end = chin.y + .4;
+  // Up and down: the eyes stay, the mouth moves up, and the chin follows it.
+  float y = q.y;
+  if (y > EYES && y < top) y = ease(y, EYES, top, EYES, lipTop, 1., 1. / TALL);
+  else if (y >= top && y <= low) y = lipTop + (y - top) / TALL;
+  else if (y > low && y < end) y = ease(y, low, end, lipLow, end, 1. / TALL, 1.);
+  // Sideways: even up to the corner of the mouth, then a smooth curve to where nothing moves.
+  float from = half_ / wide, sx = x < wide ? x * from : x < edge ? ease(x, wide, edge, half_, edge, from, 1.) : x;
+  float k = smoothstep(EYES, top - .02 + .16 * smoothstep(wide, edge, x), q.y) * (1. - smoothstep(mix(top, low, .7), low + .55, q.y));
+  vec2 s = vec2(lips.x + sign(q.x - lips.x) * mix(x, sx, k), mix(y, q.y, smoothstep(wide + .02, wide + .34, x)));
+  vec3 c = at(s);
+  // The nose is covered with skin from the cheeks on both sides of it.
+  float cover = (1. - smoothstep(.6, 1., abs(s.x - mix(nose.x, lips.x, .3)) / mix(.1, .26, smoothstep(.02, .14, s.y)))) * smoothstep(-.02, .1, s.y) * (1. - smoothstep(base, max(base + .02, lipTop - .008), s.y));
+  if (cover > 0.) {
+    vec3 left = vec3(0.), right = vec3(0.);
+    for (int i = 0; i < 6; i++) {
+      float n = float(i), down = mix(.17, base, n / 5.), in_ = .235 + .02 * mod(n, 2.);
+      left += at(vec2(nose.x - in_, down));
+      right += at(vec2(nose.x + in_, down));
+    }
+    c = mix(c, mix(left, right, smoothstep(-.24, .24, s.x - nose.x)) / 6., cover);
+  }
+  return vec4(c, max(cover, smoothstep(0., .002, distance(s, q))));
 }
 
 void main() {
@@ -168,10 +178,13 @@ export function warp(source, mirror, kind, faces, w, h, fine) {
     put('eyeA', f.eyes[0]); put('eyeB', f.eyes[1]); put('nose', f.p.nose); put('lips', f.mouth); put('chin', f.p.chin);
     gl.uniform1f(at('half_'), f.wide / f.u / 2);
     gl.uniform2fv(at('outer'), f.outer.flatMap(own));
-    gl.uniform2fv(at('inner'), f.inner.flatMap(own));
+    const lipYs = f.outer.map((p) => own(p)[1]);
+    gl.uniform1f(at('lipTop'), Math.min(...lipYs));
+    gl.uniform1f(at('lipLow'), Math.max(...lipYs));
+    gl.uniform1f(at('base'), own(f.p.base)[1]);
     // Only the pixels around this face are worked out.
     const [lx, ly] = own(f.mouth), cy = own(f.p.chin)[1];
-    const [l, t, r, b] = kind === 'eyes' ? [lx - .95, -.5, lx + .95, cy + .45] : [lx - .7, own(f.p.nose)[1] - .3, lx + .7, ly + (cy - ly) * 1.6];
+    const [l, t, r, b] = kind === 'eyes' ? [lx - .95, -.5, lx + .95, cy + .45] : [lx - .76, -.03, lx + .76, cy + .41];
     gl.uniform4f(at('box'), l, t, r, b);
     const spots = [[l, t], [r, t], [l, b], [r, b]].map(([x, y]) => [mid.x + f.u * (x * cos - y * sin), mid.y + f.u * (x * sin + y * cos)]);
     const xs = spots.map((s) => s[0]), ys = spots.map((s) => s[1]), left = Math.floor(Math.min(...xs)), low = Math.ceil(Math.max(...ys));

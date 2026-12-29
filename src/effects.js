@@ -13,12 +13,10 @@ export const EFFECTS = {
 };
 
 // The points the effects use, by their number in the face model.
-const AT = {top: 10, chin: 152, sideA: 234, sideB: 454, nose: 4, eyeA1: 33, eyeA2: 133, eyeB1: 362, eyeB2: 263, mouthA: 61, mouthB: 291, lipTop: 0, lipLow: 17, cheekA: 50, cheekB: 280};
-// The outer and inner edge of the lips, all the way round.
+const AT = {top: 10, chin: 152, sideA: 234, sideB: 454, nose: 4, base: 2, eyeA1: 33, eyeA2: 133, eyeB1: 362, eyeB2: 263, mouthA: 61, mouthB: 291, lipTop: 0, lipLow: 17, cheekA: 50, cheekB: 280};
+// The outer edge of the lips, all the way round.
 const OUTER = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
-const INNER = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191];
 OUTER.forEach((n, i) => { AT[`o${i}`] = n; });
-INNER.forEach((n, i) => { AT[`i${i}`] = n; });
 const NAMES = Object.keys(AT);
 
 // Where things are on one face, in pixels. `u` is the width of the face and `turn` its tilt.
@@ -32,7 +30,7 @@ function measure(p) {
   const u = Math.max(far(...sides), far(p.top, p.chin) * .72);
   // The highest point of the model is the hairline. Ears belong a little above it.
   const crown = {x: p.top.x + Math.sin(turn) * u * .13, y: p.top.y - Math.cos(turn) * u * .13};
-  return {p, u, turn, crown, eyes, sides, cheeks: pair(p.cheekA, p.cheekB), outer: OUTER.map((_, i) => p[`o${i}`]), inner: INNER.map((_, i) => p[`i${i}`]), mouth: mid(p.lipTop, p.lipLow), far, mid, wide: far(p.mouthA, p.mouthB)};
+  return {p, u, turn, crown, eyes, sides, cheeks: pair(p.cheekA, p.cheekB), outer: OUTER.map((_, i) => p[`o${i}`]), mouth: mid(p.lipTop, p.lipLow), far, mid, wide: far(p.mouthA, p.mouthB)};
 }
 
 // Draws with the face as the ruler: 1 is the width of the face, and up is up for the face.
