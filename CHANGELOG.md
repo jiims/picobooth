@@ -1,5 +1,10 @@
 # What changed
 
+## 1.0.1
+
+- Drawing on the fog mirror is smoother: the brush glides after your finger and rounds off the shakes
+- Strokes no longer drip
+
 ## 1.0.0
 
 The first version.

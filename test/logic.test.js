@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {layout, cover} from '../src/layout.js';
 import {FILTERS, applyMatrix} from '../src/filters.js';
+import {Brush} from '../src/brush.js';
 import {readHand, breath, steady} from '../src/gestures.js';
 
 test('every strip keeps its photos inside and apart', () => {
@@ -72,4 +73,20 @@ test('one odd frame does not change the gesture', () => {
   assert.equal(s('open'), 'open');
   s('fist'); s('fist');
   assert.equal(s('fist'), 'fist');
+});
+
+test('the brush rounds off a shaky line, trails the finger and still arrives', () => {
+  const ends = [], brush = new Brush((tool, from, bend, to) => ends.push(to), .09);
+  // a finger moving right at 15 looks a second, jumping 12 up and down
+  for (let i = 0; i <= 30; i++) {
+    brush.to('point', {x: i * 20, y: 100 + (i % 2 ? 12 : -12)});
+    for (let f = 0; f < 4; f++) brush.step(1 / 60);
+  }
+  const line = ends.slice(20);
+  assert.ok(Math.max(...line.map((p) => Math.abs(p.y - 100))) < 4);
+  assert.ok(ends.at(-1).x < 580 && ends.at(-1).x > 500);
+  brush.lift();
+  for (let f = 0; f < 90; f++) brush.step(1 / 60);
+  assert.deepEqual(ends.at(-1), {x: 600, y: 88});
+  assert.equal(brush.tool, null);
 });
