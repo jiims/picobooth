@@ -33,12 +33,12 @@ The people in these pictures are drawings.
 
 | Do this | And the glass |
 |---|---|
-| Touch your thumb and index finger together | is drawn on, until you let go |
+| Point one finger | is drawn on |
 | Open your hand | is wiped clear |
 | Make a fist | is smudged |
 | Blow at the camera | fogs up again |
 
-A ring on the glass shows where your hand is aiming. The mouse works too, and so do your fingers on a touch screen, with the buttons at the bottom. **Full screen** shows only the fog. Escape brings you back, or the Close button on a phone, which hides while you draw.
+A small white cross on the glass shows where your hand is aiming. The mouse works too, and so do your fingers on a touch screen, with the buttons at the bottom. **Full screen** shows only the fog. Escape brings you back, or the Close button on a phone, which hides while you draw.
 
 On an iPhone, Safari keeps its address bar on screen. To lose that too, use Share, then **Add to Home Screen**, and open picobooth from there.
 

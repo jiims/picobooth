@@ -1,5 +1,11 @@
 # What changed
 
+## 1.6.1
+
+- Fog mirror: point one finger to draw again, instead of pinching
+- The cursor is a small white cross
+- A pointing finger is no longer taken for a fist. When the hand is unclear for a moment, the line waits and goes on, so nothing gets smudged or wiped by mistake
+
 ## 1.6.0
 
 - Made for phones too, upright and sideways: every screen has its own phone layout with big buttons, and rows of banners, borders and filters to swipe through

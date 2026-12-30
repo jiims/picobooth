@@ -13,15 +13,16 @@ const reach = (p, k) => far(p[0], p[k + 3]) / far(p[0], p[k + 1]);
 // `p` is best in metres (the model's world points), so depth counts as much as width. `last` is what
 // the hand was doing: it keeps the benefit of the doubt, so a half-seen finger doesn't end a line.
 export function readHand(p, last = null) {
-  const s = [5, 9, 13, 17].map((k) => straight(p, k)), [index, ...others] = [5, 9, 13, 17].map((k) => reach(p, k));
+  const s = [5, 9, 13, 17].map((k) => straight(p, k)), [index, middle, ring, little] = [5, 9, 13, 17].map((k) => reach(p, k));
   const kept = (sign, stay, start) => (last === sign ? stay : start);
-  // Between the tips of the thumb and the index finger, in lengths of the palm.
-  const gap = far(p[4], p[8]) / far(p[0], p[9]);
-  // In a fist the tips can be close too, but there the index finger is folded into the palm.
-  if (gap < kept('pinch', .48, .38) && (index > .86 || [...others].sort((a, b) => a - b)[1] > 1.05)) return 'pinch';
-  // Letting go of a pinch must not count as an open hand, so the thumb has to be well away.
-  if (s.every((v) => v > kept('open', .74, .85)) && gap > kept('open', .6, .8)) return 'open';
-  if (Math.max(...s) < kept('fist', .88, .84) && Math.max(index, ...others) < kept('fist', 1.02, .96) && index - Math.max(others[1], others[2]) < .14) return 'fist';
+  if (s.every((v) => v > kept('open', .74, .84))) return 'open';
+  // Pointing is the index finger well ahead of the two beside it. It may look bent, as it does when it
+  // points at the camera. The thumb and the little finger can do what they like.
+  const ahead = index - Math.max(middle, ring);
+  if (index > kept('point', .92, 1) && ahead > kept('point', .08, .16) && s[0] > kept('point', .55, .66) && s[0] > Math.max(s[1], s[2]) + .04) return 'point';
+  // The camera sometimes loses a pointing finger among the folded ones. It still reaches further then
+  // than in a real fist, so a fist only counts when every finger is tucked in.
+  if (index < kept('fist', .88, .82) && Math.max(middle, ring, little) < kept('fist', 1, .92) && Math.max(...s) < kept('fist', .78, .72)) return 'fist';
   return null;
 }
 

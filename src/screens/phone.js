@@ -87,5 +87,5 @@ ${view('cute', `<div id="count" class="d" aria-hidden="true" hidden style="clip-
   // The fog fills the whole screen from the start. Full screen takes the buttons and the browser away too.
   fog: (glass) => `<div class="p"><h1 class="sr">Fog mirror</h1>${glass(`<div class="ui top">${back('start', 'Shelf')}<button type="button" id="full" class="back">${ic.full}Full screen</button></div>
 <div id="say" role="status" class="pill ui"></div>
-<div class="ui tools">${TOOLS.map(([k, , , touch]) => `<button type="button" class="gs ${k === 'pinch' ? 'on' : ''}" data-tool="${k}" ${k === 'blow' ? '' : `aria-pressed="${k === 'pinch'}"`}>${ic[k === 'pinch' ? 'point' : k]}<span>${touch}</span></button>`).join('')}<button type="button" id="save" class="btn">${ic.cam}<span>Save</span></button></div>`)}</div>`,
+<div class="ui tools">${TOOLS.map(([k, , , touch]) => `<button type="button" class="gs ${k === 'point' ? 'on' : ''}" data-tool="${k}" ${k === 'blow' ? '' : `aria-pressed="${k === 'point'}"`}>${ic[k]}<span>${touch}</span></button>`).join('')}<button type="button" id="save" class="btn">${ic.cam}<span>Save</span></button></div>`)}</div>`,
 };

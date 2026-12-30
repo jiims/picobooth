@@ -8,7 +8,7 @@ import {readHand, breath, steady} from './gestures.js';
 import {smoother} from './smooth.js';
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), {width: w, height: h});
-const SIZE = {pinch: 26, open: 150, fist: 110}, WIDE = 1140, MOST = 1440, LEAST = 760;
+const SIZE = {point: 26, open: 150, fist: 110}, WIDE = 1140, MOST = 1440, LEAST = 760;
 let most = MOST; // kept for the visit once a computer turned out to need less
 
 export class Fog {
@@ -19,8 +19,8 @@ export class Fog {
     this.soft = canvas(160, 90);
     this.spare = canvas(160, 90);
     this.onTool = onTool;
-    this.onAim = onAim; // where the hand is, from 0 to 1, and how wide its tool is
-    this.tool = 'pinch';
+    this.onAim = onAim; // where the hand is, from 0 to 1
+    this.tool = 'point';
     const draw = (...a) => this.stroke(...a);
     this.finger = new Brush(draw, .03);
     this.pens = new Map(); // one for each finger on the glass
@@ -54,11 +54,10 @@ export class Fog {
   lose() {
     this.finger.lift();
     this.sign = null;
-    // Quick to notice a new sign, slower to believe that there is none.
-    // Wiping needs a little patience, most of all soon after a pinch, when the hand may just be on its
-    // way to the next line.
-    this.read = steady((v, at) => (v === 'open' ? (at - this.pinched < 1500 ? 800 : 250) : v ? 70 : 220));
-    this.pinched = -1e4;
+    // Quick to start a line, slow to end one: soon after drawing, a finger that the camera lost for a
+    // moment can look like a fist or an open hand, and that must not smudge or wipe the drawing.
+    this.read = steady((v, at) => (v === 'point' ? 70 : at - this.drawn < 1200 ? 500 : v ? 250 : 220));
+    this.drawn = -1e4;
     this.smooth = null;
     this.handAt = 0;
     this.goal = this.aim = null;
@@ -167,18 +166,18 @@ export class Fog {
     this.handAt = at;
     const seen = readHand(h.world, this.sign), sign = this.read(seen, at);
     this.sign = sign;
-    if (sign === 'pinch') this.pinched = at;
-    // A pinch, or a hand that is about to, aims with the spot between the thumb and the finger, so a
-    // line starts exactly where the cursor was. The rest of the signs use the middle of the hand.
-    const whole = sign === 'open' || sign === 'fist', [a, b] = whole ? [9, 9] : [4, 8];
+    if (seen === 'point' && sign === 'point') this.drawn = at;
+    // Unsure in the middle of something: wait where it is, so the line goes on from there.
+    if (sign && seen !== sign) return;
+    if (!sign) this.finger.lift();
+    // Drawing aims with the fingertip, the rest with the middle of the hand.
+    const whole = sign === 'open' || sign === 'fist';
     if (whole !== this.whole) { this.whole = whole; this.smooth = null; }
-    const p = this.place({x: (h.points[a].x + h.points[b].x) / 2, y: (h.points[a].y + h.points[b].y) / 2}), k = WIDE / this.w;
+    const p = this.place(h.points[whole ? 9 : 8]), k = WIDE / this.w;
     this.smooth ??= smoother(1.6, .012);
     const [x, y] = this.smooth([p.x * k, p.y * k], at);
     this.goal = {x: x / k / this.w, y: y / k / this.h};
-    // Unsure, or changing to another sign: wait, don't draw.
-    if (!sign) this.finger.lift();
-    else if (seen === sign) this.finger.to(sign, {x: x / k, y: y / k});
+    if (sign) this.finger.to(sign, {x: x / k, y: y / k});
     this.show(this.breath > 0 ? 'blow' : sign);
   }
 
@@ -189,7 +188,7 @@ export class Fog {
     const k = 1 - Math.exp(-dt / .045);
     for (const d of ['x', 'y']) this.aim[d] += (this.goal[d] - this.aim[d]) * k;
     this.pointing = true;
-    this.onAim?.(this.aim, this.sign, SIZE[this.sign] / WIDE * Math.max(this.w, this.h) / this.w);
+    this.onAim?.(this.aim);
   }
 
   mouth(mouths, at) {
