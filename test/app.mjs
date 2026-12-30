@@ -168,6 +168,50 @@ const fog = () => visit('fog', LAPTOP, async (page, shot) => {
   await shot('blown');
 });
 
+// Snow: the same drawing under another cover, flakes that move, and snow that comes back.
+const covered = (page) => page.evaluate(() => {
+  const c = document.querySelector('#glass canvas'), px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 3; i < px.length; i += 4) n += px[i] > 200;
+  return n / (px.length / 4);
+});
+const snow = () => visit('snow', LAPTOP, async (page, shot) => {
+  await page.click('[data-go=fog]');
+  await page.waitForSelector('#glass canvas');
+  assert.equal(await page.getAttribute('[data-glass=fog]', 'aria-pressed'), 'true', 'it opens with fog');
+  await page.waitForTimeout(1500);
+  const b = await page.locator('#glass canvas').boundingBox(), drag = async (y) => {
+    await page.mouse.move(b.x + 200, b.y + y); await page.mouse.down();
+    await page.mouse.move(b.x + 700, b.y + y + 60, {steps: 15}); await page.mouse.up();
+    await page.waitForTimeout(400);
+  };
+  await drag(120);
+  await page.click('[data-glass=snow]');
+  assert.match(await page.textContent('[data-tool=blow]'), /snow it up/);
+  await page.waitForTimeout(400);
+  assert.ok(await covered(page) < .995, 'the drawing stays when the fog turns to snow');
+  await page.click('[data-tool=open]'); await drag(260);
+  await page.click('[data-tool=fist]'); await drag(420);
+  await shot('drawn');
+  const wiped = await covered(page);
+  assert.ok(wiped < .9, 'an open hand wipes the snow');
+  await download(page, '#save', 'snow');
+  await page.click('[data-tool=blow]');
+  await page.waitForTimeout(350);
+  await shot('gust');
+  await page.waitForTimeout(1500);
+  assert.ok(await covered(page) > .99, 'blowing snows it up again');
+  await page.click('#full');
+  await page.waitForFunction(() => document.fullscreenElement?.id === 'glass');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('.ui:visible').count(), 0);
+  await shot('full');
+  await page.evaluate(() => document.exitFullscreen());
+  await page.reload();
+  await page.click('[data-go=fog]');
+  await page.waitForSelector('[data-glass=snow].on'); // remembered for next time
+});
+
 // Phones: everything by touch, nothing outside the screen, and nothing too small to tap.
 const UPRIGHT = {width: 390, height: 664}, SMALLEST = {width: 375, height: 553}, SIDEWAYS = {width: 750, height: 342}, TABLET = {width: 820, height: 1106};
 const TOUCH = {hasTouch: true, isMobile: true, deviceScaleFactor: 2};
@@ -232,19 +276,22 @@ const phone = (theme, n, size, tag) => visit(`phone-${tag}-${theme}${n}`, size, 
   assert.match(await download(page, '#strip', `phone-${tag}-${theme}${n}`), /\.png$/);
 }, TOUCH);
 
-const phoneFog = (size, tag, real) => visit(`phonefog-${tag}`, size, async (page, shot) => {
+const phoneFog = (size, tag, real, kind = 'fog') => visit(`phone${kind}-${tag}`, size, async (page, shot) => {
   // An iPhone has no full screen for pages.
   if (!real) await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; });
   await page.reload();
   await page.tap('[data-go=fog]');
   await page.waitForSelector('#glass canvas');
+  await page.tap(`[data-glass=${kind}]`);
   await page.waitForTimeout(1500);
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: at.map(([x, y], id) => ({x, y, id}))});
-  // How clear the glass is at a spot: 0 is foggy, 1 is clear.
+  // How clear the glass is around a spot: 0 is foggy, 1 is clear. The middle one of a few looks next
+  // to each other, so a snowflake that happens to be there doesn't count.
   const clear = (x, y) => page.evaluate(([x, y]) => {
-    const c = document.querySelector('#glass canvas'), r = c.getBoundingClientRect();
-    return 1 - c.getContext('2d').getImageData((x - r.left) * c.width / r.width, (y - r.top) * c.height / r.height, 1, 1).data[3] / 255;
+    const c = document.querySelector('#glass canvas'), r = c.getBoundingClientRect(), t = c.getContext('2d');
+    const at = (x) => 1 - t.getImageData((x - r.left) * c.width / r.width, (y - r.top) * c.height / r.height, 1, 1).data[3] / 255;
+    return Array.from({length: 9}, (_, i) => at(x + (i - 4) * 14)).sort((a, b) => a - b)[4];
   }, [x, y]);
   const draw = async () => {
     const {width: w, height: h} = page.viewportSize(), a = h * .4, b = h * .6;
@@ -260,7 +307,7 @@ const phoneFog = (size, tag, real) => visit(`phonefog-${tag}`, size, async (page
   await fits(page, `fog ${tag}`);
   await draw();
   await shot('drawn');
-  assert.match(await download(page, '#save', `phonefog-${tag}`), /\.png$/);
+  assert.match(await download(page, '#save', `phone${kind}-${tag}`), /\.png$/);
   await page.tap('#full');
   await page.waitForSelector('.glass.filled');
   await page.waitForTimeout(800);
@@ -324,9 +371,11 @@ await Promise.all([phone('cute', 4, UPRIGHT, 'upright'), phone('classic', 4, UPR
 await Promise.all([phone('cute', 8, SMALLEST, 'small'), phone('classic', 8, SMALLEST, 'small'), phone('vintage', 8, SMALLEST, 'small')]);
 await Promise.all([phone('cute', 6, SIDEWAYS, 'sideways'), phone('classic', 1, SIDEWAYS, 'sideways'), phone('vintage', 8, SIDEWAYS, 'sideways')]);
 await Promise.all([phone('cute', 1, TABLET, 'tablet'), phoneFog(UPRIGHT, 'iphone', false), phoneFog({width: 412, height: 780}, 'android', true)]);
+await Promise.all([phoneFog(SMALLEST, 'small', false, 'snow'), phoneFog(SIDEWAYS, 'sideways', true, 'snow')]);
 await Promise.all([cute(4, LAPTOP), classic(4, LAPTOP), vintage(4, LAPTOP)]);
 await Promise.all([cute(1, TALL), cute(8, SMALL), classic(1, WIDE), classic(8, SMALL)]);
 await Promise.all([cute(2, SMALL), cute(6, WIDE), vintage(8, WIDE), vintage(1, TALL), fog()]);
+await snow();
 
 await browser.close();
 await new Promise((r) => server.httpServer.close(r));

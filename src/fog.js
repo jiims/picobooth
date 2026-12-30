@@ -1,19 +1,23 @@
 // The fogged glass. The camera shows below it as an ordinary video; this canvas lies on top and
-// holds only the fog: a blurred copy of the picture, as thick as `thick` says.
+// holds only the fog: a blurred copy of the picture, as thick as `thick` says. Snow lies on the same
+// glass and uses the same `thick`, so a drawing stays when people switch between the two.
 import {cam} from './camera.js';
 import {cover} from './layout.js';
 import {Tracker} from './vision.js';
 import {Brush} from './brush.js';
 import {readHand, breath, steady} from './gestures.js';
 import {smoother} from './smooth.js';
+import {Snow} from './snow.js';
 
 const canvas = (w, h) => Object.assign(document.createElement('canvas'), {width: w, height: h});
 const SIZE = {point: 26, open: 150, fist: 110}, WIDE = 1140, MOST = 1440, LEAST = 760;
 let most = MOST; // kept for the visit once a computer turned out to need less
 
 export class Fog {
-  constructor(view, {onTool, onState, onAim}) {
+  constructor(view, {snowy, onTool, onState, onAim}) {
     this.view = view;
+    this.snow = new Snow();
+    this.snowy = snowy;
     this.x = view.getContext('2d');
     this.thick = canvas(1, 1);
     this.soft = canvas(160, 90);
@@ -93,6 +97,9 @@ export class Fog {
     this.seen = null;
   };
 
+  // Fog or snow.
+  cover(snowy) { this.snowy = snowy; this.seen = null; this.changed = true; }
+
   get brushes() { return [...this.pens.values(), this.finger]; }
 
   // --- changing the fog. Positions are in canvas pixels.
@@ -119,6 +126,7 @@ export class Fog {
     t.lineCap = t.lineJoin = 'round';
     t.lineWidth = size;
     t.beginPath(); t.moveTo(from.x, from.y); t.quadraticCurveTo(bend.x, bend.y, to.x, to.y + .01); t.stroke();
+    if (this.snowy) { this.snow.fit(this.w, this.h); this.snow.crumble(t, to, size); }
   }
 
   blow() { this.breath = 1; }
@@ -217,6 +225,7 @@ export class Fog {
     for (const b of this.brushes) b.step(dt);
     this.point(dt);
     for (const [id, pen] of this.pens) if (!pen.held && !pen.tool) this.pens.delete(id);
+    if (this.snowy) { this.snow.fit(this.w, this.h); this.snow.step(dt, this.breath > 0, this.thick); }
     if (this.breath > 0) { this.fill(dt * 1.8); this.breath -= dt; }
     // Old strokes mist over again in about half a minute.
     this.mist += dt * 7;
@@ -224,7 +233,7 @@ export class Fog {
     const fresh = cam.on && video.readyState >= 2 && video.currentTime !== this.seen;
     if (fresh) { this.seen = video.currentTime; this.blur(); }
     if (!this.touching) for (const t of this.trackers) t.look(now);
-    if (fresh || this.changed) this.draw();
+    if (fresh || this.changed || this.snowy) this.draw();
   };
 
   // A small copy, spread out a few times by laying shifted copies over each other. It is smooth
@@ -243,6 +252,7 @@ export class Fog {
       [from, to] = [to, from];
     }
     [this.soft, this.spare] = [from, to];
+    if (this.snowy) return; // the snow has its own white
     const s = from.getContext('2d');
     s.fillStyle = 'rgba(229,238,243,.64)';
     s.fillRect(0, 0, w, h);
@@ -252,6 +262,7 @@ export class Fog {
     const {x, w, h} = this;
     this.changed = false;
     x.imageSmoothingQuality = 'high';
+    if (this.snowy) return this.snow.draw(x, this.soft, this.thick);
     x.globalCompositeOperation = 'copy';
     x.drawImage(this.soft, 0, 0, w, h);
     x.globalCompositeOperation = 'destination-in';

@@ -16,7 +16,7 @@ Pick a bag off the shelf, take your photos and save the strip. It runs in the br
 |---|---|
 | ![Shooting with the countdown](docs/shoot.jpg)<br>**Photo strips** of 1, 2, 4, 6 or 8 photos, with a timer or the space bar. | ![Picking a banner](docs/banner.jpg)<br>**Banners and borders** for birthdays, boba runs, festivals and more, or your own picture. |
 | ![Picking the best four in Classic](docs/classic.jpg)<br>**Classic.** Press the button yourself, take up to 8 and keep the best. | ![A black and white strip in the slot](docs/vintage.jpg)<br>**Vintage.** Flashes with no peeking, then the strip develops. |
-| ![Drawing on fogged glass](docs/fog.jpg)<br>**Fog mirror.** Draw on foggy glass with your finger in the air. | ![Setting up](docs/setup.jpg)<br>**Setting up.** Pick a theme, the number of photos, the timer and a face effect. |
+| ![Drawing on fogged glass](docs/fog.jpg)<br>**Fog mirror.** Draw on foggy or snowy glass with your finger in the air. | ![Setting up](docs/setup.jpg)<br>**Setting up.** Pick a theme, the number of photos, the timer and a face effect. |
 
 The people in these pictures are drawings.
 
@@ -37,6 +37,8 @@ The people in these pictures are drawings.
 | Open your hand | is wiped clear |
 | Make a fist | is smudged |
 | Blow at the camera | fogs up again |
+
+Switch from **Fog** to **Snow** at the top to draw in snow instead. The hand signs are the same, and blowing brings a gust of new snow.
 
 A small white cross on the glass shows where your hand is aiming. The mouse works too, and so do your fingers on a touch screen, with the buttons at the bottom. **Full screen** shows only the fog. Escape brings you back, or the Close button on a phone, which hides while you draw.
 

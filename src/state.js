@@ -1,9 +1,9 @@
 import {Clip} from './clip.js';
 import {EFFECTS} from './effects.js';
 
-// What was chosen on the set up screen is remembered for next time. Photos never are.
-const KEY = 'picobooth', FIRST = {theme: 'cute', shots: 4, timer: 5, effect: 'none'};
-const OK = {theme: ['cute', 'classic', 'vintage'], shots: [1, 2, 4, 6, 8], timer: [3, 5, 10], effect: Object.keys(EFFECTS)};
+// What was chosen on the set up screen, and fog or snow, is remembered for next time. Photos never are.
+const KEY = 'picobooth', FIRST = {theme: 'cute', shots: 4, timer: 5, effect: 'none', glass: 'fog'};
+const OK = {theme: ['cute', 'classic', 'vintage'], shots: [1, 2, 4, 6, 8], timer: [3, 5, 10], effect: Object.keys(EFFECTS), glass: ['fog', 'snow']};
 
 let kept = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private window */ }

@@ -1,5 +1,11 @@
 # What changed
 
+## 1.7.0
+
+- Fog mirror: switch between Fog and Snow at the top. With snow, the glass is covered in it and flakes drift past. Your lines get crumbly edges, and bits of snow drop off as you draw
+- Everything else works the same with snow: hand signs, drawing by touch, saving and full screen. Blowing brings a gust that snows the glass up again, and otherwise the snow slowly settles back
+- Switching keeps your drawing, and picobooth remembers which one you used last
+
 ## 1.6.2
 
 - Hand signs, blowing and face effects work in Chrome and other browsers on an iPhone, where they never started. Where a phone can't run them beside the page, they now run inside it, and the fog mirror says so if they can't run at all

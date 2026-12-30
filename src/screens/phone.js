@@ -11,7 +11,7 @@ import {back, pick, NUMBER} from '../ui.js';
 import {BAGS, THEMES} from './before.js';
 import {TAKES} from './shoot.js';
 import {SKIN, bannerButtons, borderButtons, takeButtons, filterButton, effectButton} from './after.js';
-import {TOOLS} from './fog.js';
+import {TOOLS, covers} from './fog.js';
 
 const TALL = 400, LOW = 580, SHORT = 400;
 
@@ -48,7 +48,7 @@ const button = () => SKIN[state.theme].button || '';
 
 export const PHONE = {
   start: () => `<div class="p home"><div class="hello"><h1 class="d">pico<br>booth</h1><p>A photobooth in your pocket. Pick something off the shelf.</p></div>
-<div class="shop"><div>${bag('setup', 312, 534, BAGS.booth, 'Photo strip')}</div><div>${bag('fog', 290, 492, BAGS.fog, 'Draw on the glass')}</div></div><div class="floor" aria-hidden="true"></div></div>`,
+<div class="shop"><div>${bag('setup', 312, 534, BAGS.booth, 'Photo strip')}</div><div>${bag('fog', 290, 492, BAGS.fog, 'Draw on fog or snow')}</div></div><div class="floor" aria-hidden="true"></div></div>`,
 
   allow: () => `<div class="p allow">${back('start', 'Shelf')}<div class="face" aria-hidden="true" style="background:${PINK}"><span class="led"></span>${onigiri(120)}</div>
 <div class="ask"><h1 class="d">Allow your camera</h1><p id="how" role="status">Your browser will ask to use the camera. Choose <b>Allow</b> and we’ll open the booth.</p>
@@ -91,6 +91,7 @@ ${view('cute', `<div id="count" class="d" aria-hidden="true" hidden style="clip-
 
   // The fog fills the whole screen from the start. Full screen takes the buttons and the browser away too.
   fog: (glass) => `<div class="p"><h1 class="sr">Fog mirror</h1>${glass(`<div class="ui top">${back('start', 'Shelf')}<button type="button" id="full" class="back">${ic.full}Full screen</button></div>
+<div class="ui kinds">${covers()}</div>
 <div id="say" role="status" class="pill ui"></div>
 <div class="ui tools">${TOOLS.map(([k, , , touch]) => `<button type="button" class="gs ${k === 'point' ? 'on' : ''}" data-tool="${k}" ${k === 'blow' ? '' : `aria-pressed="${k === 'point'}"`}>${ic[k]}<span>${touch}</span></button>`).join('')}<button type="button" id="save" class="btn">${ic.cam}<span>Save</span></button></div>`)}</div>`,
 };

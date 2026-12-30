@@ -31,7 +31,7 @@ export const start = () => ({
 <button type="button" class="pack shelf" data-go="setup" style="position:absolute;left:560px;top:86px;width:312px;height:534px">${BAGS.booth}</button>
 <button type="button" class="pack shelf" data-go="fog" style="position:absolute;left:924px;top:128px;width:290px;height:492px">${BAGS.fog}</button>
 <div class="tag abs" style="left:606px;top:628px;width:220px;height:46px;font-size:19px">Take a photo strip</div>
-<div class="tag abs" style="left:962px;top:628px;width:214px;height:46px;font-size:19px">Draw on the glass</div>
+<div class="tag abs" style="left:962px;top:628px;width:214px;height:46px;font-size:19px">Draw on fog or snow</div>
 <div aria-hidden="true" class="abs" style="left:-3000px;right:-3000px;top:684px;height:3000px;background:#0b6b40"><div class="abs" style="left:1890px;top:34px;display:flex;gap:4px">${Array.from({length: 23}, (_, i) => mini(i)).join('')}</div><div class="abs" style="inset:0 0 auto;height:116px;background:linear-gradient(rgba(20,40,10,.5),rgba(20,40,10,0) 60%)"></div></div>`,
 });
 

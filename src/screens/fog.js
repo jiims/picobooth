@@ -1,9 +1,13 @@
 import {ic} from '../art.js';
 import {cam} from '../camera.js';
 import {Fog} from '../fog.js';
-import {$, $$, back, toast, keep, toBlob} from '../ui.js';
+import {state, remember} from '../state.js';
+import {$, $$, back, pick, choose, toast, keep, toBlob} from '../ui.js';
 
 export const TOOLS = [['point', 'Point', 'to draw', 'Draw'], ['open', 'Open hand', 'to wipe', 'Wipe'], ['fist', 'Fist', 'to smudge', 'Smudge'], ['blow', 'Blow', 'to fog it up', 'Fog up']];
+// What changes with what is on the glass.
+const GLASS = {fog: {name: 'Fog mirror', again: 'Fog up', blow: 'to fog it up', label: 'Your camera behind fogged glass'}, snow: {name: 'Snow mirror', again: 'Snow up', blow: 'to snow it up', label: 'Your camera behind snowy glass'}};
+export const covers = () => `<div class="covers" role="group" aria-label="On the glass">${[['fog', 'Fog'], ['snow', 'Snow']].map(([k, name]) => pick('glass', k, state.glass === k, '', `${ic[k]}<span>${name}</span>`)).join('')}</div>`;
 const SAY = {
   loading: 'Getting ready to see your hands',
   ready: 'Point one finger to draw, or use the mouse',
@@ -18,15 +22,16 @@ const TOUCH = {
 // The glass itself, with whatever lies on top of it.
 const glass = (inner, style = '') => `<div id="glass" class="abs glass" style="${style}"><video class="cam" muted playsinline aria-hidden="true"></video><canvas role="img" aria-label="Your camera behind fogged glass"></canvas><div class="aim" aria-hidden="true"><i></i></div>
 ${inner}
-<div class="out away"><button type="button" id="refog">${ic.blow}Fog up</button><button type="button" id="out">${ic.close}Close</button></div></div>`;
+<div class="out away"><button type="button" id="refog">${ic.blow}<span>Fog up</span></button><button type="button" id="out">${ic.close}Close</button></div></div>`;
 
 export const fog = () => ({
   glass,
   ground: '#dfe6ea',
   html: `
 <div class="d abs" style="left:-3000px;right:-3000px;top:-3000px;height:3084px;background:#e64674;box-shadow:inset 0 -8px 0 #c52f5c"></div>
-<h1 class="d abs" style="left:0;right:0;top:0;height:84px;display:flex;align-items:center;justify-content:center;font-size:38px;color:#fff;text-shadow:0 4px 0 #9c1c45">Fog mirror</h1>
+<h1 class="d abs" style="left:0;right:0;top:0;height:84px;display:flex;align-items:center;justify-content:center;font-size:38px;color:#fff;text-shadow:0 4px 0 #9c1c45">${GLASS[state.glass].name}</h1>
 <div class="abs" style="left:26px;top:18px">${back('start', 'Shelf')}</div>
+<div class="abs" style="right:212px;top:18px">${covers()}</div>
 <button type="button" id="full" class="back abs" style="right:26px;top:18px;padding:0 18px 0 14px;gap:9px">${ic.full}Full screen</button>
 ${glass(`<div id="say" role="status" class="pill ui" style="left:50%;top:20px;transform:translateX(-50%);white-space:nowrap"></div>
 <div class="abs ui" style="left:24px;right:24px;bottom:22px;display:flex;justify-content:space-between;pointer-events:none">${TOOLS.map(([k, name, does]) => `<button type="button" class="gs ${k === 'point' ? 'on' : ''}" data-tool="${k}" ${k === 'blow' ? '' : `aria-pressed="${k === 'point'}"`} style="pointer-events:auto">${ic[k]}<span><b>${name}</b><span>${does}</span></span></button>`).join('')}<button type="button" id="save" class="btn d" style="pointer-events:auto;height:88px;padding:0 26px;font-size:20px">${ic.cam}Save</button></div>`, 'left:34px;top:106px;width:1140px;height:668px')}
@@ -37,6 +42,7 @@ ${glass(`<div id="say" role="status" class="pill ui" style="left:50%;top:20px;tr
     const aim = $('.aim', root);
     let calm = 0, still = 0;
     const mirror = new Fog(view, {
+      snowy: state.glass === 'snow',
       onTool(tool) {
         buttons.forEach((b) => b.classList.toggle('live', b.dataset.tool === tool));
         if (tool) say.hidden = true;
@@ -60,6 +66,18 @@ ${glass(`<div id="say" role="status" class="pill ui" style="left:50%;top:20px;tr
         for (const o of buttons) if (o.dataset.tool !== 'blow') { o.classList.toggle('on', o === b); o.setAttribute('aria-pressed', o === b); }
       });
     }
+    const cover = () => {
+      const {name, again, blow, label} = GLASS[state.glass], b = $('[data-tool=blow]', root);
+      choose(root, 'glass', state.glass);
+      $('h1', root).textContent = name;
+      $('#refog span', root).textContent = again;
+      // Phones have one word on this button, laptops a name and what it does.
+      $('span span', b) ? $('span span', b).textContent = blow : $('span', b).textContent = again;
+      view.setAttribute('aria-label', label);
+      mirror.cover(state.glass === 'snow');
+    };
+    for (const b of $$('[data-glass]', root)) b.addEventListener('click', () => { state.glass = b.dataset.glass; remember(); cover(); });
+    cover();
     $('#save', root).addEventListener('click', async () => {
       try { await keep(await toBlob(mirror.picture()), 'png'); } catch { toast('The picture couldn’t be saved. Please try again.'); }
     });
@@ -78,7 +96,7 @@ ${glass(`<div id="say" role="status" class="pill ui" style="left:50%;top:20px;tr
     addEventListener('popstate', popped);
     $('#full', root).addEventListener('click', async () => {
       try { await box.requestFullscreen({navigationUI: 'hide'}); } catch {
-        if (!phone) return toast('This browser can’t show the fog full screen.');
+        if (!phone) return toast('This browser can’t show the mirror full screen.');
         faked = true;
         history.pushState(null, '', '#fog');
         fill(true);
