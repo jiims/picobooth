@@ -5,14 +5,23 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
 // when it is out and under .6 when it is folded, whichever way the hand is turned.
 const straight = (p, k) => far(p[k], p[k + 3]) / (far(p[k], p[k + 1]) + far(p[k + 1], p[k + 2]) + far(p[k + 2], p[k + 3]));
 
+// How far a finger reaches: from the wrist to its tip, over the wrist to its middle joint. A folded
+// finger comes back towards the palm, so it stays under 1 even when the camera sees it end-on and
+// can't tell how straight it is.
+const reach = (p, k) => far(p[0], p[k + 3]) / far(p[0], p[k + 1]);
+
 // `p` is best in metres (the model's world points), so depth counts as much as width. `last` is what
 // the hand was doing: it keeps the benefit of the doubt, so a half-seen finger doesn't end a line.
 export function readHand(p, last = null) {
-  const [index, ...rest] = [5, 9, 13, 17].map((k) => straight(p, k));
-  const out = (v, stay) => v > (stay ? .74 : .84), others = Math.max(rest[1], rest[2]);
-  if (out(index, last === 'open') && rest.filter((v) => out(v, last === 'open')).length === 3) return 'open';
-  if (out(index, last === 'point') && others < (last === 'point' ? .84 : .76) && index - others > .12) return 'point';
-  if ([index, ...rest].every((v) => v < (last === 'fist' ? .8 : .72))) return 'fist';
+  const s = [5, 9, 13, 17].map((k) => straight(p, k)), [index, ...others] = [5, 9, 13, 17].map((k) => reach(p, k));
+  const kept = (sign, stay, start) => (last === sign ? stay : start);
+  // Between the tips of the thumb and the index finger, in lengths of the palm.
+  const gap = far(p[4], p[8]) / far(p[0], p[9]);
+  // In a fist the tips can be close too, but there the index finger is folded into the palm.
+  if (gap < kept('pinch', .48, .38) && (index > .86 || [...others].sort((a, b) => a - b)[1] > 1.05)) return 'pinch';
+  // Letting go of a pinch must not count as an open hand, so the thumb has to be well away.
+  if (s.every((v) => v > kept('open', .74, .85)) && gap > kept('open', .6, .8)) return 'open';
+  if (Math.max(...s) < kept('fist', .88, .84) && Math.max(index, ...others) < kept('fist', 1.02, .96) && index - Math.max(others[1], others[2]) < .14) return 'fist';
   return null;
 }
 
@@ -39,7 +48,7 @@ export function steady(hold) {
   return (v, at) => {
     if (v === now) next = NONE;
     else if (v !== next) { next = v; since = at; }
-    if (v !== now && at - since >= (typeof hold === 'function' ? hold(v) : hold)) { now = v; next = NONE; }
+    if (v !== now && at - since >= (typeof hold === 'function' ? hold(v, at) : hold)) { now = v; next = NONE; }
     return now;
   };
 }

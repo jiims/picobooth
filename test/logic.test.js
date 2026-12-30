@@ -45,9 +45,18 @@ const hand = (...out) => {
   });
   return p;
 };
+// The same hand with the index finger bent and the thumb `gap` away from its tip.
+const pinch = (gap) => {
+  const p = hand(1, 1, 1, 1);
+  p[7] = {x: .37, y: .45}; p[8] = {x: .34, y: .5}; p[4] = {x: .34 - gap, y: .5};
+  return p;
+};
 test('hands', () => {
   assert.equal(readHand(hand(1, 1, 1, 1)), 'open');
-  assert.equal(readHand(hand(1, 0, 0, 0)), 'point');
+  assert.equal(readHand(pinch(0)), 'pinch');
+  assert.equal(readHand(pinch(.16)), null); // let go, but not an open hand yet
+  assert.equal(readHand(pinch(.13), 'pinch'), 'pinch');
+  assert.equal(readHand(hand(1, 0, 0, 0)), null); // pointing draws nothing
   assert.equal(readHand(hand(0, 0, 0, 0)), 'fist');
   assert.equal(readHand(hand(0, 0, 1, 1)), null);
 });
@@ -68,9 +77,9 @@ test('blowing is a change from the resting mouth', () => {
 });
 
 test('a half-seen finger does not end a line', () => {
-  const p = hand(1, 0, 0, 0);
-  p[8] = {x: p[7].x + .035, y: p[7].y + .02}; // the tip looks a little bent
-  assert.equal(readHand(p, 'point'), 'point');
+  const p = pinch(.13); // the tips look a little apart
+  assert.equal(readHand(p, 'pinch'), 'pinch');
+  assert.equal(readHand(p), null);
 });
 
 test('one odd look does not change the gesture', () => {
@@ -102,7 +111,7 @@ test('the brush rounds off a shaky line, trails the finger and still arrives', (
   const ends = [], brush = new Brush((tool, from, bend, to) => ends.push(to), .09);
   // a finger moving right at 15 looks a second, jumping 12 up and down
   for (let i = 0; i <= 30; i++) {
-    brush.to('point', {x: i * 20, y: 100 + (i % 2 ? 12 : -12)});
+    brush.to('pinch', {x: i * 20, y: 100 + (i % 2 ? 12 : -12)});
     for (let f = 0; f < 4; f++) brush.step(1 / 60);
   }
   const line = ends.slice(20);

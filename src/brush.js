@@ -1,6 +1,6 @@
 // A brush that glides after the finger instead of jumping to it. A point chases the finger and the
 // brush chases that point, so shaky or missing positions come out as one round line.
-const GAP = {point: 4, open: 8, fist: 14};
+const GAP = {pinch: 4, open: 8, fist: 14};
 const mid = (a, b) => ({x: (a.x + b.x) / 2, y: (a.y + b.y) / 2});
 const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 

@@ -23,7 +23,7 @@ The people in these pictures are drawings.
 ## What it does
 
 - Three themes: Cute, Classic and Vintage. Each one shoots in its own way and has its own borders and filters
-- Face effects that follow you live: cat, bunny and bear ears, hearts, print club big eyes and a big mouth. You can change them after the photos too
+- Face effects that follow you live: cat, bunny and bear ears, hearts, a know-it-all with glasses and buck teeth, print club big eyes and a big mouth. You can change them after the photos too
 - Strips have no logo or branding on them
 - A stop-motion clip of the whole session, saved as a video
 - Shows what the strip will crop before the photo is taken
@@ -33,12 +33,12 @@ The people in these pictures are drawings.
 
 | Do this | And the glass |
 |---|---|
-| Point a finger | is drawn on |
+| Touch your thumb and index finger together | is drawn on, until you let go |
 | Open your hand | is wiped clear |
 | Make a fist | is smudged |
 | Blow at the camera | fogs up again |
 
-The mouse works too, with the buttons at the bottom. **Full screen** shows only the fog, and Escape brings you back.
+A ring on the glass shows where your hand is aiming. The mouse works too, with the buttons at the bottom. **Full screen** shows only the fog, and Escape brings you back.
 
 ## Private by design
 

@@ -1,5 +1,12 @@
 # What changed
 
+## 1.5.0
+
+- Fog mirror: touch your thumb and index finger together to draw, and let go to stop. A pointing finger was sometimes taken for a fist
+- A cursor on the glass shows where your hand is aiming, also when it isn't drawing
+- Wiping waits a moment after you let go of a pinch, so an opening hand doesn't wipe your drawing
+- New face effect: Nerd, with thick glasses, two buck teeth and a raised finger. Erm, actually
+
 ## 1.4.0
 
 - A new big mouth: the face turns into plain skin, with your real eyes and lips cut out, made huge and pasted on top. They blink and talk with you

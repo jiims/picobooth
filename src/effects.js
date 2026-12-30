@@ -9,11 +9,11 @@ const canvas = (w, h) => Object.assign(document.createElement('canvas'), {width:
 const K = '#2a1710', W = '#fffdf6', PINK = '#ff9dbb', RED = '#d93420';
 
 export const EFFECTS = {
-  none: 'None', cat: 'Cat', bunny: 'Bunny', bear: 'Bear', hearts: 'Hearts', eyes: 'Big eyes', mouth: 'Big mouth',
+  none: 'None', cat: 'Cat', bunny: 'Bunny', bear: 'Bear', hearts: 'Hearts', nerd: 'Nerd', eyes: 'Big eyes', mouth: 'Big mouth',
 };
 
 // The points the effects use, by their number in the face model.
-const AT = {top: 10, chin: 152, sideA: 234, sideB: 454, nose: 4, eyeA1: 33, eyeA2: 133, eyeB1: 362, eyeB2: 263, mouthA: 61, mouthB: 291, lipTop: 0, lipLow: 17, cheekA: 50, cheekB: 280};
+const AT = {top: 10, chin: 152, sideA: 234, sideB: 454, nose: 4, eyeA1: 33, eyeA2: 133, eyeB1: 362, eyeB2: 263, mouthA: 61, mouthB: 291, lipTop: 0, lipLow: 17, gum: 13, cheekA: 50, cheekB: 280};
 // The outer edge of the lips, all the way round.
 const OUTER = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
 // The edge of the face, the edge of each eye with its lids, and spots that are nearly always skin.
@@ -108,6 +108,38 @@ const DRAW = {
       }
     });
     for (const c of f.cheeks) on(x, f, c, () => heart(x, 0, .03, .13, '#ff6f96', 0));
+  },
+  // Erm, actually: thick glasses, two buck teeth and a raised finger.
+  nerd(x, f) {
+    const BLACK = '#17120f', apart = Math.max(.17, f.far(...f.eyes) / f.u / 2);
+    on(x, f, f.p.gum, () => both(x, () => shape(x, 'M.002-.012H.074Q.082.06 .07.098 .062.112 .038.112 .012.112 .004.1Z', '#fffef8', .013)));
+    on(x, f, f.mid(...f.eyes), () => {
+      both(x, () => {
+        const lens = new Path2D('M-.15-.105C-.08-.135 .1-.14 .165-.105 .19-.03 .17.07 .12.115 .06.15-.05.15-.1.11-.15.06-.17-.04-.15-.105Z');
+        x.save();
+        x.translate(apart + .015, .02); x.scale(1.17, 1.2);
+        x.fillStyle = 'rgba(255,255,255,.12)'; x.fill(lens);
+        x.strokeStyle = BLACK; x.lineWidth = .034; x.stroke(lens);
+        // The heavy top of the frame, and the arm that goes back to the ear.
+        x.lineWidth = .052; x.beginPath(); x.moveTo(-.145, -.108); x.quadraticCurveTo(.02, -.145, .175, -.108); x.stroke();
+        x.lineWidth = .036; x.beginPath(); x.moveTo(.18, -.09); x.lineTo(Math.max(.2, .43 - apart), -.075); x.stroke();
+        x.restore();
+      });
+      x.strokeStyle = BLACK; x.lineWidth = .036;
+      x.beginPath(); x.moveTo(-apart + .15, -.04); x.quadraticCurveTo(0, -.09, apart - .15, -.04); x.stroke();
+    });
+    // The hand floats beside the chin, on the side where there is room for it.
+    const side = f.sides[1].x + f.u * .66 > x.canvas.width ? -1 : 1;
+    on(x, f, f.mouth, () => {
+      x.translate(side * .8, .0); x.scale(side * 1.2, 1.2); x.rotate(.1);
+      const skin = '#ffc93c', dark = '#c47a12', line = (d, w = .018) => { x.strokeStyle = dark; x.lineWidth = w; x.stroke(new Path2D(d)); };
+      const part = (d) => { const p = new Path2D(d); x.fillStyle = skin; x.fill(p); x.strokeStyle = dark; x.lineWidth = .018; x.stroke(p); };
+      part('M-.17-.02C-.18.12-.15.24-.04.27 .08.3 .2.26 .22.12 .23.04 .2-.04 .16-.06L-.1-.08Z');
+      part('M-.165.02V-.34C-.165-.43-.04-.43-.04-.34V.02Z');
+      for (const cx of [.2, .115, .025]) part(`M${cx - .055} .03V-.04C${cx - .055}-.12 ${cx + .055}-.12 ${cx + .055}-.04V.07C${cx + .055}.13 ${cx - .055}.13 ${cx - .055}.07Z`);
+      part('M-.17.03C-.12-.02-.02.02.06.055 .12.085 .09.155.02.145-.03.14-.06.13-.08.14');
+      line('M-.13-.355C-.12-.37-.09-.37-.08-.355', .012);
+    });
   },
 };
 const WARPS = ['eyes', 'mouth'], known = (effect) => WARPS.includes(effect) || effect in DRAW;
