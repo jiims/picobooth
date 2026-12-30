@@ -23,7 +23,9 @@ export class Fog {
     this.tool = 'pinch';
     const draw = (...a) => this.stroke(...a);
     this.finger = new Brush(draw, .03);
-    this.pen = new Brush(draw, .025);
+    this.pens = new Map(); // one for each finger on the glass
+    this.newPen = () => new Brush(draw, .025);
+    this.touched = -1e9;
     this.lose();
     this.breath = this.mist = 0;
     this.mouths = [breath(), breath()];
@@ -39,9 +41,9 @@ export class Fog {
       new Tracker('hands', {
         onReady: () => { if (!this.stopped) onState('ready'); },
         onFail: () => { this.lose(); this.show(null); onState('mouse'); },
-        onFound: (found, at) => this.hand(found[0], at),
+        onFound: (found, at) => { if (!this.touching) this.hand(found[0], at); },
       }),
-      new Tracker('mouths', {every: 200, onFound: (found, at) => this.mouth(found, at)}), // without it, the Blow button still works
+      new Tracker('mouths', {every: 200, onFound: (found, at) => { if (!this.touching) this.mouth(found, at); }}), // without it, the Blow button still works
     ];
     this.last = performance.now();
     this.paceAt = this.last + 1500;
@@ -74,17 +76,25 @@ export class Fog {
   fit = () => {
     const r = this.view.getBoundingClientRect();
     if (!r.width) return;
-    const w = Math.round(Math.min(most, r.width * devicePixelRatio)), h = Math.round(w * r.height / r.width);
+    const long = Math.max(r.width, r.height), k = Math.min(most / long, devicePixelRatio), w = Math.round(r.width * k), h = Math.round(r.height * k);
     if (w === this.w && h === this.h) return;
     const old = this.thick;
     this.thick = canvas(w, h);
-    this.thick.getContext('2d').drawImage(old, 0, 0, w, h);
+    const t = this.thick.getContext('2d');
+    if (Math.abs(Math.log((w / h) / (old.width / old.height))) < .25) t.drawImage(old, 0, 0, w, h);
+    else {
+      // The phone was turned: the drawing keeps its shape, with fresh fog around it.
+      const s = Math.min(w / old.width, h / old.height), ow = old.width * s, oh = old.height * s, x = (w - ow) / 2, y = (h - oh) / 2;
+      t.fillStyle = '#fff'; t.fillRect(0, 0, w, h);
+      t.clearRect(x, y, ow, oh); t.drawImage(old, x, y, ow, oh);
+    }
+    for (const c of [this.soft, this.spare]) { c.width = Math.round(160 * w / Math.max(w, h)); c.height = Math.round(160 * h / Math.max(w, h)); }
     this.view.width = this.w = w; this.view.height = this.h = h;
     for (const b of this.brushes) b.tool = null;
     this.seen = null;
   };
 
-  get brushes() { return [this.pen, this.finger]; }
+  get brushes() { return [...this.pens.values(), this.finger]; }
 
   // --- changing the fog. Positions are in canvas pixels.
   // Fog is added, never mixed in, so it always ends up perfectly even and leaves no old marks.
@@ -97,7 +107,7 @@ export class Fog {
   }
 
   stroke(tool, from, bend, to) {
-    const t = this.thick.getContext('2d'), size = SIZE[tool] * this.w / WIDE;
+    const t = this.thick.getContext('2d'), size = SIZE[tool] * Math.max(this.w, this.h) / WIDE;
     this.changed = true;
     t.globalCompositeOperation = 'destination-out';
     if (tool === 'fist') {
@@ -116,15 +126,34 @@ export class Fog {
 
   // --- the mouse, a pen or a finger on a touch screen
   mouse() {
-    let down = false;
     const at = (e) => {
       const r = this.view.getBoundingClientRect();
       return {x: (e.clientX - r.left) * this.w / r.width, y: (e.clientY - r.top) * this.h / r.height};
     };
-    this.view.addEventListener('pointerdown', (e) => { down = true; this.view.setPointerCapture(e.pointerId); this.pen.to(this.tool, at(e)); });
-    this.view.addEventListener('pointermove', (e) => { if (down) this.pen.to(this.tool, at(e)); });
-    for (const n of ['pointerup', 'pointercancel']) this.view.addEventListener(n, () => { down = false; this.pen.lift(); });
+    const {pens, view} = this;
+    view.addEventListener('pointerdown', (e) => {
+      view.setPointerCapture(e.pointerId);
+      pens.get(e.pointerId)?.finish();
+      const pen = this.newPen();
+      pen.held = true;
+      pens.set(e.pointerId, pen);
+      pen.to(this.tool, at(e));
+      this.touch(e);
+    });
+    view.addEventListener('pointermove', (e) => { const pen = pens.get(e.pointerId); if (pen?.held) { pen.to(this.tool, at(e)); this.touch(e); } });
+    for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, (e) => { const pen = pens.get(e.pointerId); if (pen) { pen.held = false; pen.lift(); this.touch(e); } });
   }
+
+  // The camera sees the hand that is drawing on a phone. It mustn't draw a second line, or fog the
+  // glass, so the camera is only looked at again a moment after the last touch.
+  touch(e) {
+    if (e.pointerType === 'mouse') return;
+    this.touched = performance.now();
+    this.lose();
+    this.show(null);
+  }
+
+  get touching() { return performance.now() - this.touched < 1500; }
 
   // --- the camera. Points come from the picture as filmed, so they are mirrored here.
   place(p) {
@@ -160,7 +189,7 @@ export class Fog {
     const k = 1 - Math.exp(-dt / .045);
     for (const d of ['x', 'y']) this.aim[d] += (this.goal[d] - this.aim[d]) * k;
     this.pointing = true;
-    this.onAim?.(this.aim, this.sign, SIZE[this.sign] / WIDE);
+    this.onAim?.(this.aim, this.sign, SIZE[this.sign] / WIDE * Math.max(this.w, this.h) / this.w);
   }
 
   mouth(mouths, at) {
@@ -175,9 +204,9 @@ export class Fog {
   pace(ms, now) {
     if (ms > 200) return; // the tab was in the background
     this.took = this.took ? this.took + (ms - this.took) * .05 : ms;
-    if (now < this.paceAt) return;
+    if (now < this.paceAt || this.pens.size) return; // never in the middle of a line
     this.paceAt = now + 1000;
-    if (this.took > 21 && most > LEAST) { most = Math.max(LEAST, Math.round(Math.min(most, this.w) * .75)); this.took = 0; this.fit(); }
+    if (this.took > 21 && most > LEAST) { most = Math.max(LEAST, Math.round(Math.min(most, Math.max(this.w, this.h)) * .75)); this.took = 0; this.fit(); }
   }
 
   loop = () => {
@@ -188,13 +217,14 @@ export class Fog {
     this.last = now;
     for (const b of this.brushes) b.step(dt);
     this.point(dt);
+    for (const [id, pen] of this.pens) if (!pen.held && !pen.tool) this.pens.delete(id);
     if (this.breath > 0) { this.fill(dt * 1.8); this.breath -= dt; }
     // Old strokes mist over again in about half a minute.
     this.mist += dt * 7;
     if (this.mist >= 1) { this.fill(Math.floor(this.mist) / 255); this.mist %= 1; }
     const fresh = cam.on && video.readyState >= 2 && video.currentTime !== this.seen;
     if (fresh) { this.seen = video.currentTime; this.blur(); }
-    for (const t of this.trackers) t.look(now);
+    if (!this.touching) for (const t of this.trackers) t.look(now);
     if (fresh || this.changed) this.draw();
   };
 
@@ -231,7 +261,7 @@ export class Fog {
 
   // The camera and the fog together, for saving.
   picture() {
-    const c = canvas(1920, Math.round(1920 * this.h / this.w)), x = c.getContext('2d');
+    const k = 1920 / Math.max(this.w, this.h), c = canvas(Math.round(this.w * k), Math.round(this.h * k)), x = c.getContext('2d');
     x.imageSmoothingQuality = 'high';
     cam.paint(x, c.width, c.height);
     x.drawImage(this.view, 0, 0, c.width, c.height);

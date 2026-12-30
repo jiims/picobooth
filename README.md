@@ -2,7 +2,7 @@
 
 # picobooth
 
-**A cute photobooth for your laptop webcam.**
+**A cute photobooth for your laptop or phone.**
 
 [Open picobooth](https://jiims.github.io/picobooth/) · [Report a bug or an idea](../../issues/new)
 
@@ -10,7 +10,7 @@
 
 </div>
 
-Pick a bag off the shelf, take your photos and save the strip. It runs in the browser, so there is nothing to install, and your photos never leave your computer.
+Pick a bag off the shelf, take your photos and save the strip. It runs in the browser, so there is nothing to install, and your photos never leave your device.
 
 | | |
 |---|---|
@@ -38,11 +38,13 @@ The people in these pictures are drawings.
 | Make a fist | is smudged |
 | Blow at the camera | fogs up again |
 
-A ring on the glass shows where your hand is aiming. The mouse works too, with the buttons at the bottom. **Full screen** shows only the fog, and Escape brings you back.
+A ring on the glass shows where your hand is aiming. The mouse works too, and so do your fingers on a touch screen, with the buttons at the bottom. **Full screen** shows only the fog. Escape brings you back, or the Close button on a phone, which hides while you draw.
+
+On an iPhone, Safari keeps its address bar on screen. To lose that too, use Share, then **Add to Home Screen**, and open picobooth from there.
 
 ## Private by design
 
-The camera picture is used on your computer only. The hand and face models come with the app, and the page's own rules stop it from sending anything to another site. The camera turns off when your photos are done.
+The camera picture is used on your device only. The hand and face models come with the app, and the page's own rules stop it from sending anything to another site. The camera turns off when your photos are done.
 
 ## Run it yourself
 
@@ -57,11 +59,11 @@ npm run dev
 
 `npm run build` puts the finished site in `dist`. It can be hosted anywhere that has https, which browsers need before they share the camera.
 
-A laptop or PC with a webcam and an up to date Chrome, Edge, Firefox or Safari is best. It isn't made for phones.
+It works on a laptop or PC with a webcam and on a phone, in an up to date Chrome, Edge, Firefox or Safari.
 
 ## Tests
 
-`npm test` checks the strip layouts, filters and gestures. `npm run test:app` opens the built app in Chrome with a pretend webcam and goes through every theme and strip size.
+`npm test` checks the strip layouts, filters and gestures. `npm run test:app` opens the built app in Chrome with a pretend webcam and goes through every theme and strip size, on laptop and phone screens. `ONLY=phone` runs just the phone part.
 
 ## Making a new version
 

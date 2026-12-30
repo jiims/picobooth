@@ -8,7 +8,8 @@ import {layout, cover} from '../layout.js';
 import {state} from '../state.js';
 import {$, $$, toast, NUMBER} from '../ui.js';
 
-const TAKES = 8, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+export const TAKES = 8;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const FILMING = `<span class="dot"></span>Filming your clip`;
 const LOOK = `${ic.up}Look at the webcam`;
 
@@ -24,6 +25,7 @@ function session(root, {press, begin}) {
   };
   addEventListener('keydown', key);
   $('#snap', root).addEventListener('click', press);
+  $('.view', root)?.addEventListener('click', press); // on a phone the picture is a button too
   (async () => {
     await cam.ready();
     if (!live) return;
@@ -158,7 +160,7 @@ ${holes(48)}<div class="abs" style="left:32px;top:80px;width:804px;height:536px;
       const have = state.photos.length, need = state.shots - have, full = have === TAKES;
       boxes.forEach((b, i) => b.classList.toggle('cur', i === have));
       $('#num', root).textContent = full ? '' : `Photo ${have + 1}`;
-      $('#say', root).textContent = full ? 'Nice roll!' : 'Your turn: press space to snap';
+      $('#say', root).textContent = full ? 'Nice roll!' : root.classList.contains('phone') ? 'Your turn!' : 'Your turn: press space to snap';
       done.disabled = need > 0;
       done.textContent = need > 0 ? `${need} more to go` : 'I’m done';
       $('#snap', root).hidden = full;

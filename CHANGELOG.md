@@ -1,5 +1,13 @@
 # What changed
 
+## 1.6.0
+
+- Made for phones too, upright and sideways: every screen has its own phone layout with big buttons, and rows of banners, borders and filters to swipe through
+- Draw on the fog mirror with your finger, or with several at once. While you draw, the camera leaves the fog alone
+- Full screen fog on phones: only the glass, with a Close button that hides while you draw. It works on iPhones too, where pages can't use the browser's own full screen
+- On a phone, tap the picture to take the photo. On an iPhone or iPad, saving opens the share sheet, so a strip can go straight to Photos
+- Add picobooth to your phone's home screen to open it without the browser around it
+
 ## 1.5.0
 
 - Fog mirror: touch your thumb and index finger together to draw, and let go to stop. A pointing finger was sometimes taken for a fist

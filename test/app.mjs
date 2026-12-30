@@ -15,9 +15,9 @@ const browser = await chromium.launch({
 });
 const problems = [];
 
-async function visit(name, size, run) {
+async function visit(name, size, run, more = {}) {
   if (ONLY && !name.includes(ONLY)) return;
-  const ctx = await browser.newContext({viewport: size, permissions: ['camera'], acceptDownloads: true});
+  const ctx = await browser.newContext({viewport: size, permissions: ['camera'], acceptDownloads: true, ...more});
   const page = await ctx.newPage();
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
   // Only what really got out counts: the page's own rules stop the rest.
@@ -168,6 +168,144 @@ const fog = () => visit('fog', LAPTOP, async (page, shot) => {
   await shot('blown');
 });
 
+// Phones: everything by touch, nothing outside the screen, and nothing too small to tap.
+const UPRIGHT = {width: 390, height: 664}, SMALLEST = {width: 375, height: 553}, SIDEWAYS = {width: 750, height: 342}, TABLET = {width: 820, height: 1106};
+const TOUCH = {hasTouch: true, isMobile: true, deviceScaleFactor: 2};
+
+async function fits(page, where) {
+  const wrong = await page.evaluate(() => {
+    const out = [];
+    if (document.documentElement.scrollWidth > innerWidth) out.push('the page is too wide');
+    for (const b of document.querySelectorAll('.board button, .board h1:not(.sr)')) {
+      const r = b.getBoundingClientRect(), rolls = b.closest('.slide, .flat .sets'), name = b.textContent.trim().slice(0, 20) || b.dataset.take;
+      if (!r.width || b.closest('.out')) continue;
+      if (!rolls && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) out.push(`${name} is cut off`);
+      if (b.matches('button') && Math.min(r.width, r.height) < 36) out.push(`${name} is ${Math.round(r.width)} by ${Math.round(r.height)}`);
+      if (b.scrollWidth > b.clientWidth + 1 && !b.matches('.pbag')) out.push(`${name} doesn't fit its button`);
+      const top = !rolls && b.matches('button:enabled') && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (top && !b.contains(top)) out.push(`${name} is covered`);
+    }
+    return out;
+  });
+  if (wrong.length) problems.push(`${where}: ${wrong.join(', ')}`);
+}
+
+const phone = (theme, n, size, tag) => visit(`phone-${tag}-${theme}${n}`, size, async (page, shot) => {
+  const look = async (name) => { await page.waitForTimeout(500); await shot(name); await fits(page, `${tag} ${theme}${n} ${name}`); };
+  await look('start');
+  await page.tap('[data-go=setup]');
+  await page.waitForSelector('#go');
+  for (const p of [`[data-theme=${theme}]`, `[data-shots="${n}"]`, ...(theme === 'classic' ? [] : ['[data-timer="3"]'])]) await page.tap(p);
+  await look('setup');
+  await page.tap('#go');
+  if (theme === 'classic') {
+    await page.waitForFunction(() => document.querySelector('#num')?.textContent, null, {timeout: 60000});
+    for (let i = 0; i < 8; i++) while (await page.locator('.tk.got').count() === i) { await page.tap(i % 2 ? '#snap' : '.view'); await page.waitForTimeout(150); if (i === 4) await look('shoot'); }
+    await look('done');
+    await page.tap('#done');
+  } else {
+    await page.waitForSelector(theme === 'cute' ? '#count:not([hidden])' : '.bulb.cur', {timeout: 60000});
+    await look('shoot');
+    while (await page.isHidden('#see')) { await page.tap(theme === 'cute' ? '.view' : '#snap', {timeout: 500}).catch(() => {}); await page.waitForTimeout(200); }
+    await look('done');
+    await page.tap('#see');
+  }
+  if (theme === 'vintage') { await page.waitForTimeout(1500); await look('develop'); await page.tap('[data-go=border]'); }
+  await page.waitForSelector('.sheet canvas');
+  if (theme === 'cute') await page.tap('[data-banner=boba]');
+  await page.waitForTimeout(700);
+  await look('border');
+  // Turning the phone keeps the choices.
+  if (tag === 'upright') {
+    await page.setViewportSize({width: size.height, height: size.width});
+    await look('turned');
+    if (theme === 'cute') assert.equal(await page.locator('[data-banner=boba].on').count(), 1);
+    await page.setViewportSize(size);
+  }
+  await page.tap('#next');
+  await page.waitForTimeout(2500);
+  await look('finish');
+  const box = await page.locator('.sheet').boundingBox(), show = await page.locator('.show').boundingBox();
+  assert.ok(box.height > 80 && box.y >= show.y && box.y + box.height <= show.y + show.height + 1, 'the strip fits its place');
+  assert.match(await download(page, '#strip', `phone-${tag}-${theme}${n}`), /\.png$/);
+}, TOUCH);
+
+const phoneFog = (size, tag, real) => visit(`phonefog-${tag}`, size, async (page, shot) => {
+  // An iPhone has no full screen for pages.
+  if (!real) await page.addInitScript(() => { Element.prototype.requestFullscreen = undefined; });
+  await page.reload();
+  await page.tap('[data-go=fog]');
+  await page.waitForSelector('#glass canvas');
+  await page.waitForTimeout(1500);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: at.map(([x, y], id) => ({x, y, id}))});
+  // How clear the glass is at a spot: 0 is foggy, 1 is clear.
+  const clear = (x, y) => page.evaluate(([x, y]) => {
+    const c = document.querySelector('#glass canvas'), r = c.getBoundingClientRect();
+    return 1 - c.getContext('2d').getImageData((x - r.left) * c.width / r.width, (y - r.top) * c.height / r.height, 1, 1).data[3] / 255;
+  }, [x, y]);
+  const draw = async () => {
+    const {width: w, height: h} = page.viewportSize(), a = h * .4, b = h * .6;
+    await touch('touchStart', [w * .2, a], [w * .2, b]);
+    for (let i = 1; i <= 12; i++) { await touch('touchMove', [w * (.2 + i * .05), a], [w * (.2 + i * .05), b]); await page.waitForTimeout(16); }
+    const hidden = await page.locator('.out').evaluate((o) => o.classList.contains('away'));
+    await touch('touchEnd');
+    await page.waitForTimeout(500);
+    assert.ok(hidden, 'the buttons hide while drawing');
+    assert.ok(await clear(w * .5, a) > .8 && await clear(w * .5, b) > .8, 'two fingers draw two lines');
+    assert.ok(await clear(w * .5, h * .5) < .2, 'the fog between them stays');
+  };
+  await fits(page, `fog ${tag}`);
+  await draw();
+  await shot('drawn');
+  assert.match(await download(page, '#save', `phonefog-${tag}`), /\.png$/);
+  await page.tap('#full');
+  await page.waitForSelector('.glass.filled');
+  await page.waitForTimeout(800);
+  assert.equal(await page.evaluate(() => !!document.fullscreenElement), !!real);
+  const all = await page.locator('#glass canvas').boundingBox(), win = await page.evaluate(() => [innerWidth, innerHeight]);
+  assert.ok(Math.abs(all.width - win[0]) < 2 && Math.abs(all.height - win[1]) < 2, 'the fog fills the screen');
+  assert.equal(await page.locator('.ui:visible').count(), 0);
+  assert.ok(await clear(win[0] / 2, win[1] * .4) < .1, 'full screen starts with fresh fog');
+  await draw();
+  await shot('full');
+  await page.waitForTimeout(3000);
+  assert.ok(await page.locator('.out').evaluate((o) => getComputedStyle(o).opacity === '0'), 'the buttons go away by themselves');
+  if (!real) {
+    await page.setViewportSize({width: size.height, height: size.width});
+    await page.waitForTimeout(500);
+    await shot('turned');
+    await page.setViewportSize(size);
+    await page.goBack(); // the phone's own back leaves full screen, not the mirror
+    await page.waitForSelector('.glass:not(.filled)');
+    await page.tap('#full');
+  }
+  await page.tap('.glass canvas', {position: {x: 30, y: 300}});
+  await page.tap('#refog');
+  await page.waitForTimeout(1200);
+  assert.ok(await clear(win[0] / 2, win[1] * .4) < .1, 'fog up');
+  await page.tap('#out');
+  await page.waitForSelector('.glass:not(.filled)');
+  await page.tap('[data-go=start]');
+  await page.waitForSelector('.home');
+}, TOUCH);
+
+const permission = () => visit('phone-allow', UPRIGHT, async (page, shot) => {
+  await page.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('no', 'NotAllowedError'); }; navigator.permissions.query = async () => ({state: 'prompt'}); });
+  await page.reload();
+  await page.tap('[data-go=fog]');
+  await page.waitForTimeout(400);
+  await shot('ask'); await fits(page, 'allow');
+  await page.setViewportSize(SIDEWAYS); await page.waitForTimeout(200); await shot('sideways'); await fits(page, 'allow sideways'); await page.setViewportSize(UPRIGHT);
+  await page.tap('#on');
+  await page.waitForTimeout(300);
+  await shot('blocked'); await fits(page, 'blocked');
+}, TOUCH);
+
+await Promise.all([phone('cute', 4, UPRIGHT, 'upright'), phone('classic', 4, UPRIGHT, 'upright'), phone('vintage', 4, UPRIGHT, 'upright'), permission()]);
+await Promise.all([phone('cute', 8, SMALLEST, 'small'), phone('classic', 8, SMALLEST, 'small'), phone('vintage', 8, SMALLEST, 'small')]);
+await Promise.all([phone('cute', 6, SIDEWAYS, 'sideways'), phone('classic', 1, SIDEWAYS, 'sideways'), phone('vintage', 8, SIDEWAYS, 'sideways')]);
+await Promise.all([phone('cute', 1, TABLET, 'tablet'), phoneFog(UPRIGHT, 'iphone', false), phoneFog({width: 412, height: 780}, 'android', true)]);
 await Promise.all([cute(4, LAPTOP), classic(4, LAPTOP), vintage(4, LAPTOP)]);
 await Promise.all([cute(1, TALL), cute(8, SMALL), classic(1, WIDE), classic(8, SMALL)]);
 await Promise.all([cute(2, SMALL), cute(6, WIDE), vintage(8, WIDE), vintage(1, TALL), fog()]);

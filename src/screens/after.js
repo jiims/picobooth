@@ -7,17 +7,26 @@ import {facesIn} from '../vision.js';
 import {SCALE, cover} from '../layout.js';
 import {BORDERS, drawStrip, paintBorder, picture} from '../strip.js';
 import {state, chosen, look} from '../state.js';
-import {$, $$, back, pick, choose, canvas, toast, save, toBlob} from '../ui.js';
+import {$, $$, back, pick, choose, canvas, toast, keep, sheetFor, toBlob} from '../ui.js';
 
-// Keeps a drawing of the strip on the page up to date, fitted into a box.
-function preview(sheet, {x, y, w, h, turn}) {
-  let turnNo = 0;
+// Keeps a drawing of the strip on the page up to date, fitted into a box. On a phone the box is
+// whatever room is left, which changes when the phone is turned.
+function preview(sheet, box) {
+  let turnNo = 0, size = null;
+  const room = sheet.closest('.phone') && sheet.parentElement;
+  const place = () => {
+    if (!size) return;
+    const {x, y, w, h, turn} = room ? {x: room.clientWidth / 2, y: room.clientHeight / 2, w: room.clientWidth - 24, h: room.clientHeight - 24, turn: 0} : box;
+    const k = Math.min(1, w / size.w, h / size.h);
+    Object.assign(sheet.style, {width: `${size.w * k}px`, height: `${size.h * k}px`, left: `${x - size.w * k / 2}px`, top: `${y - size.h * k / 2}px`, transform: `rotate(${turn}deg)`});
+  };
+  if (room) new ResizeObserver(place).observe(room);
   const update = async () => {
     const mine = ++turnNo;
     const s = await drawStrip(chosen(), look(), 2);
     if (mine !== turnNo) return;
-    const k = Math.min(1, w / s.w, h / s.h);
-    Object.assign(sheet.style, {width: `${s.w * k}px`, height: `${s.h * k}px`, left: `${x - s.w * k / 2}px`, top: `${y - s.h * k / 2}px`, transform: `rotate(${turn}deg)`});
+    size = s;
+    place();
     s.canvas.setAttribute('role', 'img');
     s.canvas.setAttribute('aria-label', 'Your photo strip');
     sheet.replaceChildren(s.canvas);
@@ -31,7 +40,7 @@ async function saveStrip(button) {
   button.disabled = true;
   try {
     const s = await drawStrip(chosen(), look(), SCALE);
-    save(await toBlob(s.canvas), 'png');
+    await keep(await toBlob(s.canvas), 'png');
   } catch (e) { console.warn(e); toast('The strip couldn’t be saved. Please try again.'); }
   button.disabled = false;
 }
@@ -39,20 +48,24 @@ async function saveStrip(button) {
 const CLIP = {cute: '#e64674', classic: '#191210', vintage: '#3a2417'};
 async function saveClip(button) {
   if (!state.clip.possible) return toast('This browser can’t make videos. Try Chrome, Edge or Firefox.');
-  const label = $('span', button), words = label.textContent;
+  const label = $('span', button), words = 'Save clip';
+  // An iPhone only opens its save sheet right after a tap, and making the clip takes longer than that.
+  if (button.made) {
+    try { await keep(...button.made); } catch (e) { console.warn(e); toast('The clip couldn’t be saved. Please try again.'); }
+    return;
+  }
   button.disabled = true;
   try {
     const strip = (await drawStrip(chosen(), look(), 2)).canvas;
     const {blob, ext} = await state.clip.make({colour: CLIP[state.theme], strip, progress: (p) => { label.textContent = `Making it ${Math.round(p * 100)}%`; }});
-    save(blob, ext);
-  } catch (e) { console.warn(e); toast('The clip couldn’t be made. Please try again.'); }
-  label.textContent = words;
+    if (sheetFor(blob, ext)) { button.made = [blob, ext]; label.textContent = 'Clip ready'; toast('Your clip is ready. Tap it once more to save it.'); } else { await keep(blob, ext); label.textContent = words; }
+  } catch (e) { console.warn(e); label.textContent = words; toast('The clip couldn’t be made. Please try again.'); }
   button.disabled = false;
 }
 
-const filterButton = (k, h, name = FILTERS[k].name) => pick('filter', k, state.filter === k, 'o', `<span class="fl" style="height:${h}px" data-thumb="${k}"></span><span>${name.replace('&', '&amp;')}</span>`);
-const borderButton = (k, name, h) => pick('border', k, state.border === k, 'o', `<span class="sw" style="height:${h}px" data-swatch="${k}"></span><span>${name}</span>`);
-const effectButton = ([k, name]) => pick('effect', k, state.effect === k, 'o', `<span class="fl" style="height:92px" data-face="${k}"></span><span style="font-size:15px;white-space:nowrap">${name}</span>`);
+export const filterButton = (k, h, name = FILTERS[k].name) => pick('filter', k, state.filter === k, 'o', `<span class="fl" style="--t:${h}px" data-thumb="${k}"></span><span>${name.replace('&', '&amp;')}</span>`);
+const borderButton = (k, name, h) => pick('border', k, state.border === k, 'o', `<span class="sw" style="--t:${h}px" data-swatch="${k}"></span><span>${name}</span>`);
+export const effectButton = ([k, name]) => pick('effect', k, state.effect === k, 'o', `<span class="fl" style="--t:92px" data-face="${k}"></span><span style="font-size:15px;white-space:nowrap">${name}</span>`);
 
 // Fills the border buttons with their pattern.
 function swatches(root) {
@@ -122,7 +135,7 @@ export const develop = () => ({
 });
 
 // How each theme dresses the two pages after the photos: first the frame, then the filter and faces.
-const SKIN = {
+export const SKIN = {
   cute: {ground: '#ffcb2e', side: '#0b6b40', last: '#ff9dbb', lastSide: '#ffcb2e', edge: '#b98d10', lastEdge: '#c98a9e', filters: ['natural', 'warm', 'cool', 'soft', 'mono']},
   classic: {ground: '#f3e6c8', side: '#d93420', last: '#f3e6c8', lastSide: '#d93420', edge: '#c9b88f', lastEdge: '#c9b88f', filters: ['natural', 'mono']},
   vintage: {ground: '#d9bd8a', last: '#d9bd8a', edge: '#a5854e', lastEdge: '#a5854e', filters: ['silver', 'sepia'], button: 'green'},
@@ -134,14 +147,17 @@ const sub = (words, top = 28) => `<h2 class="d" style="margin-top:${top}px;font-
 const row = (n, gap, inner) => `<div style="display:grid;grid-template-columns:repeat(${n},1fr);gap:${gap}px;margin-top:14px">${inner}</div>`;
 
 const TICK = '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l5 5L19 7"/></svg>';
+export const bannerButtons = () => `${pick('banner', 'none', !state.banner, 'bn', '<span class="fr add"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 19 19 5"/></svg></span><span class="nm">No banner</span>')}${Object.entries(BANNERS).map(([k, b]) => pick('banner', k, state.banner === k, 'bn', `<span class="fr">${bannerSvg(b)}</span><span class="nm">${b.name}</span>`)).join('')}<label class="bn upload" data-own><span class="fr add"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></span><span class="nm">Your own</span><input type="file" accept="image/*"></label>`;
+export const takeButtons = () => state.photos.map((_, i) => `<button type="button" class="t" data-take="${i}" aria-label="Photo ${i + 1}"><span class="ck">${TICK}</span></button>`).join('');
+export const borderButtons = (h) => Object.entries(BORDERS[state.theme]).map(([k, name]) => borderButton(k, name, h)).join('') + (state.theme === 'cute' ? borderButton('banner', 'Match', h) : '');
 const FRAME = {
   cute: () => `${head('Dress it up')}${sub('Banner', 24)}
-<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:14px 14px;margin-top:14px">${pick('banner', 'none', !state.banner, 'bn', '<span class="fr add"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 19 19 5"/></svg></span><span class="nm">No banner</span>')}${Object.entries(BANNERS).map(([k, b]) => pick('banner', k, state.banner === k, 'bn', `<span class="fr">${bannerSvg(b)}</span><span class="nm">${b.name}</span>`)).join('')}<label class="bn upload" data-own><span class="fr add"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg></span><span class="nm">Your own</span><input type="file" accept="image/*"></label></div>
-${sub('Border')}${row(7, 14, `${Object.entries(BORDERS.cute).map(([k, name]) => borderButton(k, name, 96)).join('')}${borderButton('banner', 'Match', 96)}`)}`,
+<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:14px 14px;margin-top:14px">${bannerButtons()}</div>
+${sub('Border')}${row(7, 14, borderButtons(96))}`,
   classic: () => `<div style="display:flex;align-items:baseline;justify-content:space-between">${head(`Pick your best ${state.shots === 1 ? 'one' : state.shots}`)}<span id="num" role="status" style="font-size:20px;font-weight:800"></span></div>
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:26px">${state.photos.map((_, i) => `<button type="button" class="t" data-take="${i}" aria-label="Photo ${i + 1}"><span class="ck">${TICK}</span></button>`).join('')}</div>
-${sub('Border', 38)}${row(3, 16, Object.entries(BORDERS.classic).map(([k, name]) => borderButton(k, name, 100)).join(''))}`,
-  vintage: () => `${head('Fresh from the slot', 50)}${sub('Border', 46)}${row(3, 20, Object.entries(BORDERS.vintage).map(([k, name]) => borderButton(k, name, 150)).join(''))}`,
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:26px">${takeButtons()}</div>
+${sub('Border', 38)}${row(3, 16, borderButtons(100))}`,
+  vintage: () => `${head('Fresh from the slot', 50)}${sub('Border', 46)}${row(3, 20, borderButtons(150))}`,
 };
 const side = (html) => `<div class="abs" style="${state.theme === 'vintage' ? 'left:548px;top:78px;width:660px;color:#3a2417' : 'left:470px;top:40px;width:762px'}">${html}</div>`;
 const corner = (html) => `<div class="abs" style="left:44px;top:${state.theme === 'vintage' ? 18 : 32}px">${html}</div>`;
@@ -230,7 +246,13 @@ ${sub('Face effect', 32)}${row(8, 10, Object.entries(EFFECTS).map(effectButton).
 <div style="display:flex;gap:16px;margin-top:40px"><button type="button" id="strip" class="btn d ${skin.button || ''}" style="height:86px;flex:1.3;font-size:25px">${ic.down}<span>Save strip</span></button><button type="button" id="clip" class="btn milk d" style="--edge:${skin.lastEdge};height:86px;flex:1;font-size:21px">${ic.play}<span>Save clip</span></button><button type="button" id="again" class="btn milk d" style="--edge:${skin.lastEdge};height:86px;flex:1;font-size:21px">${ic.redo}New strip</button></div>`)}`,
     mount(root, go) {
       const update = preview($('.sheet', root), spot()), ready = thumbs(root);
-      choices(root, async (k) => { update(); if (k === 'effect') (await ready)(); });
+      choices(root, async (k) => {
+        update();
+        // The clip ends on the strip, so a changed strip needs a new clip.
+        const clip = $('#clip', root);
+        if (clip.made) { clip.made = null; $('span', clip).textContent = 'Save clip'; }
+        if (k === 'effect') (await ready)();
+      });
       $('#strip', root).addEventListener('click', (e) => saveStrip(e.currentTarget));
       $('#clip', root).addEventListener('click', (e) => saveClip(e.currentTarget));
       $('#again', root).addEventListener('click', () => go('again'));

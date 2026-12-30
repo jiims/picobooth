@@ -28,13 +28,34 @@ export function toast(words) {
   hide = setTimeout(() => t.classList.remove('on'), 5000);
 }
 
-export function save(blob, ext) {
+const named = (ext) => {
   const d = new Date(), two = (n) => String(n).padStart(2, '0');
+  return `picobooth-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.${ext}`;
+};
+
+function save(blob, ext) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `picobooth-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}.${ext}`;
+  a.download = named(ext);
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+
+// On an iPhone or iPad a download ends up in Files. Its share sheet can put the picture in Photos.
+// Only those have `navigator.standalone`. Everywhere else a download is what people expect.
+export function sheetFor(blob, ext) {
+  if (!('standalone' in navigator) || !navigator.canShare) return null;
+  const files = [new File([blob], named(ext), {type: blob.type})];
+  return navigator.canShare({files}) ? {files} : null;
+}
+
+export async function keep(blob, ext) {
+  const sheet = sheetFor(blob, ext);
+  if (!sheet) return save(blob, ext);
+  try { await navigator.share(sheet); } catch (e) {
+    // Closing the sheet is fine. If it wasn't allowed to open, a download still works.
+    if (e.name !== 'AbortError') save(blob, ext);
+  }
 }
 
 export const toBlob = (c, type = 'image/png') => new Promise((yes, no) => c.toBlob((b) => (b ? yes(b) : no(new Error('Could not make the picture'))), type));

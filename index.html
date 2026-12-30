@@ -2,13 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>picobooth</title>
-<meta name="description" content="A cute photobooth for your laptop webcam. Your photos never leave your computer.">
+<meta name="description" content="A cute photobooth for your laptop or phone. Your photos never leave it.">
 <!-- Nothing may be sent anywhere. This also stops the usage log that the hand tracking library sends to Google. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#ffcb2e">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
+<!-- Added to a phone's home screen, picobooth opens without the browser around it. -->
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
 <main id="stage"></main>

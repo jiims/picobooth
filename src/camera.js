@@ -5,6 +5,15 @@ import {cover} from './layout.js';
 class Camera extends EventTarget {
   video = Object.assign(document.createElement('video'), {muted: true, playsInline: true, autoplay: true});
   stream = null;
+  views = new Set([this.video]);
+
+  constructor() {
+    super();
+    // Phones pause the picture while the browser is in the background.
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.on) for (const v of this.views) v.play().catch(() => { /* it starts with the next one */ });
+    });
+  }
 
   get on() { return this.stream?.active ?? false; }
   get width() { return this.video.videoWidth; }
@@ -58,8 +67,9 @@ class Camera extends EventTarget {
   show(view) {
     view.muted = true;
     view.srcObject = this.stream;
+    this.views.add(view);
     view.play().catch(() => { /* the screen was left before it started */ });
-    return () => { view.srcObject = null; };
+    return () => { this.views.delete(view); view.srcObject = null; };
   }
 }
 
