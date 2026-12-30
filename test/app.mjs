@@ -49,8 +49,8 @@ const cute = (n, size) => visit(`cute${n}`, size, async (page, shot) => {
   await page.waitForTimeout(2500);
   if (n === 4) {
     await page.click('[data-effect=cat]');
-    assert.match(await page.textContent('#rFace'), /Loading|Cat/);
-    await page.waitForFunction(() => document.querySelector('#rFace').textContent === 'Cat', null, {timeout: 30000});
+    assert.match(await page.textContent('#rEffect'), /Loading|Cat/);
+    await page.waitForFunction(() => document.querySelector('#rEffect').textContent === 'Cat', null, {timeout: 30000});
     await page.waitForTimeout(1500);
     await shot('setup');
   }
@@ -166,6 +166,39 @@ const fog = () => visit('fog', LAPTOP, async (page, shot) => {
   await page.click('[data-tool=blow]');
   await page.waitForTimeout(1600);
   await shot('blown');
+});
+
+// 6 7. PAIR=1 says that the pretend webcam shows two hands with their palms up.
+const sixseven = () => visit('sixseven', LAPTOP, async (page, shot) => {
+  const drawn = (where) => page.waitForFunction((where) => {
+    const c = document.querySelector(where), px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    return px.some((v, i) => i % 4 === 3 && v > 200);
+  }, where, {timeout: 30000});
+  await setUp(page, ['[data-shots="4"]', '[data-timer="3"]', '[data-effect=cat]', '[data-effect=sixseven]']);
+  assert.match(await page.textContent('#toast'), /palms up/);
+  await page.waitForFunction(() => document.querySelector('#rEffect').textContent === '6 7', null, {timeout: 40000});
+  if (process.env.PAIR) await drawn('.over');
+  await page.waitForTimeout(600);
+  await shot('setup');
+  await page.click('[data-effect=cat]'); // from hands to faces and back
+  await page.waitForFunction(() => document.querySelector('#rEffect').textContent === 'Cat', null, {timeout: 40000});
+  await page.click('[data-effect=sixseven]');
+  await page.click('#go');
+  await page.waitForSelector('.st.got', {timeout: 60000});
+  if (process.env.PAIR) await drawn('.over');
+  await shot('shoot');
+  while (await page.isHidden('#see')) { await page.keyboard.press('Space'); await page.waitForTimeout(250); }
+  await page.click('#see');
+  await page.click('#next');
+  await page.waitForTimeout(4000);
+  await shot('finish');
+  await page.click('[data-effect=none]');
+  await page.waitForTimeout(300);
+  await page.click('[data-effect=sixseven]');
+  await page.waitForTimeout(1500);
+  assert.equal(await page.locator('#toast.on', {hasText: 'No 6 7 hands'}).count(), process.env.PAIR ? 0 : 1);
+  await download(page, '#strip', 'sixseven-strip');
+  await download(page, '#clip', 'sixseven-clip');
 });
 
 // Snow: the same drawing under another cover, flakes that move, and snow that comes back.
@@ -357,9 +390,9 @@ const tracking = (tag, more, script) => visit(`phonetrack-${tag}`, UPRIGHT, asyn
   if (script) { await page.addInitScript(script); await page.reload(); }
   await setUp(page, []);
   await page.tap('[data-effect=cat]');
-  await page.waitForFunction(() => document.querySelector('#rFace').textContent === 'Cat', null, {timeout: 40000});
+  await page.waitForFunction(() => document.querySelector('#rEffect').textContent === 'Cat', null, {timeout: 40000});
   await page.waitForTimeout(1500);
-  assert.equal(await page.textContent('#rFace'), 'Cat', 'the effect keeps running');
+  assert.equal(await page.textContent('#rEffect'), 'Cat', 'the effect keeps running');
   await shot('setup');
   await page.tap('[data-go=start]');
   await page.tap('[data-go=fog]');
@@ -376,6 +409,7 @@ await Promise.all([cute(4, LAPTOP), classic(4, LAPTOP), vintage(4, LAPTOP)]);
 await Promise.all([cute(1, TALL), cute(8, SMALL), classic(1, WIDE), classic(8, SMALL)]);
 await Promise.all([cute(2, SMALL), cute(6, WIDE), vintage(8, WIDE), vintage(1, TALL), fog()]);
 await snow();
+await sixseven();
 
 await browser.close();
 await new Promise((r) => server.httpServer.close(r));

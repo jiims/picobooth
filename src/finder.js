@@ -2,12 +2,16 @@
 const KINDS = {
   // One hand. Looking for a second one doubles the work of every look.
   hands: {Kind: 'HandLandmarker', runningMode: 'VIDEO', numHands: 1},
+  // Both hands of two people, only while the 6 7 effect is on.
+  pairs: {Kind: 'HandLandmarker', runningMode: 'VIDEO', numHands: 4},
+  handphotos: {Kind: 'HandLandmarker', runningMode: 'IMAGE', numHands: 4},
   mouths: {Kind: 'FaceLandmarker', runningMode: 'VIDEO', numFaces: 2, outputFaceBlendshapes: true},
   faces: {Kind: 'FaceLandmarker', runningMode: 'VIDEO', numFaces: 4, minFaceDetectionConfidence: .35},
   photos: {Kind: 'FaceLandmarker', runningMode: 'IMAGE', numFaces: 6, minFaceDetectionConfidence: .35},
 };
+const hands = (r) => r.landmarks.map((points, i) => ({points, world: r.worldLandmarks[i]}));
 const FOUND = {
-  hands: (r) => r.landmarks.map((points, i) => ({points, world: r.worldLandmarks[i]})),
+  hands, pairs: hands, handphotos: hands,
   mouths: (r) => r.faceBlendshapes.map((f) => Object.fromEntries(f.categories.filter((c) => /^(mouth|jawOpen)/.test(c.categoryName)).map((c) => [c.categoryName, c.score]))),
   faces: (r) => r.faceLandmarks,
 };
@@ -44,7 +48,7 @@ export function finding(answer) {
 
   function look({picture, id}) {
     const began = performance.now();
-    const r = kind === 'photos' ? finder.detect(picture) : finder.detectForVideo(picture, tick());
+    const r = KINDS[kind].runningMode === 'IMAGE' ? finder.detect(picture) : finder.detectForVideo(picture, tick());
     picture.close();
     answer({id, found: (FOUND[kind] || FOUND.faces)(r), took: performance.now() - began});
   }

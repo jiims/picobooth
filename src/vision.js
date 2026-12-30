@@ -13,7 +13,7 @@ const WIDE = 640, WARM = 3, TRIES = 9;
 // itself. That is slower, but it works.
 let inPage = false; // kept for the visit once a worker turned out not to do
 function open(kind, delegate, onMessage) {
-  const start = {kind, delegate, model: full(`models/${kind === 'hands' ? 'hand' : 'face'}_landmarker.task`), files: {wasmLoaderPath: full(loader), wasmBinaryPath: full(binary)}};
+  const start = {kind, delegate, model: full(`models/${/hand|pairs/.test(kind) ? 'hand' : 'face'}_landmarker.task`), files: {wasmLoaderPath: full(loader), wasmBinaryPath: full(binary)}};
   let ready = false, worked = false, closed = false, worker = null, take = null;
   const early = []; // pictures sent before it started, which would be lost with a worker that fails
   const send = (m) => { const move = m.picture ? [m.picture] : []; if (take) take(m); else worker.postMessage(m, move); };
@@ -156,23 +156,40 @@ export class Tracker {
   }
 }
 
-// Finds the faces in a photo. Resolves to a list of faces, each 478 points from 0 to 1.
-let photos = null, id = 0;
-const waiting = new Map(), found = new WeakMap();
-export function facesIn(photo) {
-  if (!found.has(photo)) {
-    photos ??= open('photos', 'CPU', (m) => {
+// A finder for photos, started with the first one. Looks at `w` pixels of the photo from `x` on, and
+// resolves to what it found there, or null if it can't.
+function photoFinder(kind) {
+  let worker = null, id = 0;
+  const waiting = new Map();
+  return async (photo, x = 0, w = photo.width) => {
+    worker ??= open(kind, 'CPU', (m) => {
       if (m.ready) return;
-      if (m.id === undefined) { photos = null; for (const go of waiting.values()) go(null); waiting.clear(); return; }
+      if (m.id === undefined) { worker = null; for (const go of waiting.values()) go(null); waiting.clear(); return; }
       waiting.get(m.id)?.(m.found || null);
       waiting.delete(m.id);
     });
-    const worker = photos;
-    const ask = async (x, w) => {
-      const mine = ++id, picture = await createImageBitmap(photo, x, 0, w, photo.height);
-      const faces = await new Promise((go) => { waiting.set(mine, go); worker.postMessage({picture, id: mine}); });
-      return faces?.map((f) => f.map((p) => ({x: (x + p.x * w) / photo.width, y: p.y})));
-    };
+    const to = worker, mine = ++id, picture = await createImageBitmap(photo, x, 0, w, photo.height);
+    return new Promise((go) => { waiting.set(mine, go); to.postMessage({picture, id: mine}); });
+  };
+}
+
+// Finds the hands in a photo.
+const findHands = photoFinder('handphotos'), hands = new WeakMap();
+export function handsIn(photo) {
+  if (!hands.has(photo)) {
+    hands.set(photo, findHands(photo).catch(() => null).then((list) => {
+      if (!list) hands.delete(photo); // try again next time
+      return list || [];
+    }));
+  }
+  return hands.get(photo);
+}
+
+// Finds the faces in a photo. Resolves to a list of faces, each 478 points from 0 to 1.
+const findFaces = photoFinder('photos'), found = new WeakMap();
+export function facesIn(photo) {
+  if (!found.has(photo)) {
+    const ask = async (x, w) => (await findFaces(photo, x, w))?.map((f) => f.map((p) => ({x: (x + p.x * w) / photo.width, y: p.y})));
     found.set(photo, (async () => {
       // The finder looks at a small square, so people further back are easier to see in parts of
       // the photo than in all of it.

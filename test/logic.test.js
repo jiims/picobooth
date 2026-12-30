@@ -4,7 +4,7 @@ import {layout, cover} from '../src/layout.js';
 import {FILTERS, applyMatrix} from '../src/filters.js';
 import {Brush} from '../src/brush.js';
 import {smoother} from '../src/smooth.js';
-import {readHand, breath, steady} from '../src/gestures.js';
+import {readHand, palms, breath, steady} from '../src/gestures.js';
 
 test('every strip keeps its photos inside and apart', () => {
   for (const theme of ['cute', 'classic', 'vintage']) for (const shots of [1, 2, 4, 6, 8]) for (const banner of [null, 'boba']) {
@@ -53,6 +53,29 @@ test('hands', () => {
   assert.equal(readHand(hand(1, 0, 0, 1)), 'point');
   assert.equal(readHand(hand(0, 0, 0, 0)), 'fist');
   assert.equal(readHand(hand(0, 0, 1, 1)), null);
+});
+
+// A flat open hand at `x`. The palm looks up, down or at the camera, and the thumb is on its `side`.
+const flat = (x, faces, side) => {
+  const world = Array.from({length: 21}, () => ({x: 0, y: 0, z: 0}));
+  [5, 9, 13, 17].forEach((base, f) => {
+    // With the palm up the thumbs point away from each other, and with it down towards each other.
+    const across = (f - 1.5) * .02 * (side === 'left' ? 1 : -1) * (faces === 'up' ? 1 : -1);
+    for (let j = 0; j < 4; j++) { const out = .08 + j * .025; world[base + j] = faces === 'camera' ? {x: across, y: -out, z: 0} : {x: across, y: 0, z: -out}; }
+  });
+  return {world, points: world.map((p) => ({x: x + p.x, y: .6 + p.y - p.z * .3}))};
+};
+test('6 7 needs two open palms facing up', () => {
+  const pair = palms([flat(.7, 'up', 'right'), flat(.3, 'up', 'left')], 16 / 9);
+  assert.equal(pair.length, 1);
+  assert.ok(pair[0][0].x < pair[0][1].x, 'the 6 is on the left');
+  assert.equal(palms([flat(.3, 'up', 'left')], 1).length, 0);
+  for (const other of ['down', 'camera']) assert.equal(palms([flat(.3, other, 'left'), flat(.7, other, 'right')], 16 / 9).length, 0, other);
+  // two friends next to each other
+  assert.equal(palms([flat(.1, 'up', 'left'), flat(.35, 'up', 'right'), flat(.6, 'up', 'left'), flat(.85, 'up', 'right')], 16 / 9).length, 2);
+  // fists
+  const fist = (h) => { for (const k of [5, 9, 13, 17]) h.world[k + 3] = {...h.world[k]}; return h; };
+  assert.equal(palms([fist(flat(.3, 'up', 'left')), fist(flat(.7, 'up', 'right'))], 16 / 9).length, 0);
 });
 
 test('blowing is a change from the resting mouth', () => {

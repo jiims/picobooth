@@ -1,5 +1,10 @@
 # What changed
 
+## 1.8.0
+
+- New effect: 6 7. Hold up both hands with your palms up and bob them, and a 6 and a 7 pop up over them. The hand that is higher gets the bigger number
+- The numbers are in the photos and the clip too, and two people can do it at once. You can also pick it after the photos
+
 ## 1.7.0
 
 - Fog mirror: switch between Fog and Snow at the top. With snow, the glass is covered in it and flakes drift past. Your lines get crumbly edges, and bits of snow drop off as you draw

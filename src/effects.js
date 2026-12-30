@@ -1,7 +1,9 @@
-// Face effects. Everything is drawn from the 478 face points, so the live picture, the photos and
-// the saved strip all use the same code.
+// Face effects, and one for hands. Everything on a face is drawn from the 478 face points, so the live
+// picture, the photos and the saved strip all use the same code.
 import {cam} from './camera.js';
-import {Tracker, facesIn} from './vision.js';
+import {Tracker, facesIn, handsIn} from './vision.js';
+import {palms} from './gestures.js';
+import {LivePairs, paintPair, sixSevenFont} from './sixseven.js';
 import {smoother} from './smooth.js';
 import {warp} from './warp.js';
 
@@ -9,7 +11,7 @@ const canvas = (w, h) => Object.assign(document.createElement('canvas'), {width:
 const K = '#2a1710', W = '#fffdf6', PINK = '#ff9dbb', RED = '#d93420';
 
 export const EFFECTS = {
-  none: 'None', cat: 'Cat', bunny: 'Bunny', bear: 'Bear', hearts: 'Hearts', nerd: 'Nerd', eyes: 'Big eyes', mouth: 'Big mouth',
+  none: 'None', cat: 'Cat', bunny: 'Bunny', bear: 'Bear', hearts: 'Hearts', nerd: 'Nerd', sixseven: '6 7', eyes: 'Big eyes', mouth: 'Big mouth',
 };
 
 // The points the effects use, by their number in the face model.
@@ -142,7 +144,8 @@ const DRAW = {
     });
   },
 };
-const WARPS = ['eyes', 'mouth'], known = (effect) => WARPS.includes(effect) || effect in DRAW;
+const HANDS = 'sixseven'; // reads hands instead of faces
+const WARPS = ['eyes', 'mouth'], known = (effect) => WARPS.includes(effect) || effect in DRAW || effect === HANDS;
 
 // Draws the effect over a picture. `faces` are lists of named points from 0 to 1, and `source` is
 // the picture without the effect, which `mirror` says to flip.
@@ -158,18 +161,26 @@ function paint(x, effect, faces, source, mirror, fine) {
 }
 const named = (points, mirror) => Object.fromEntries(NAMES.map((n) => { const p = points[AT[n]]; return [n, {x: mirror ? 1 - p.x : p.x, y: p.y}]; }));
 
+// The 6 7 hands in a photo. Hands that move are blurred in it, so what the live picture showed at that
+// moment counts when nothing is found.
+const noted = new WeakMap();
+export async function sixSevensIn(photo) {
+  const pairs = palms(await handsIn(photo), photo.width / photo.height);
+  return pairs.length ? pairs : noted.get(photo) || [];
+}
+
 // A photo with the effect on every face, kept because the filters and borders change more often.
 const dressed = new WeakMap();
 export function dress(photo, effect) {
   if (!known(effect)) return photo;
   if (!dressed.has(photo)) dressed.set(photo, {});
   return dressed.get(photo)[effect] ??= (async () => {
-    const faces = (await facesIn(photo)).map((p) => named(p));
+    const faces = effect === HANDS ? await sixSevensIn(photo) : (await facesIn(photo)).map((p) => named(p));
     if (!faces.length) return photo;
     const c = canvas(photo.width, photo.height), x = c.getContext('2d');
     x.imageSmoothingQuality = 'high';
     x.drawImage(photo, 0, 0);
-    paint(x, effect, faces, photo, false, true);
+    if (effect === HANDS) { await sixSevenFont(); for (const pair of faces) paintPair(x, pair); } else paint(x, effect, faces, photo, false, true);
     return c;
   })();
 }
@@ -183,6 +194,7 @@ export class LiveEffect {
     this.view = view;
     this.kept = canvas(1, 1);
     this.faces = [];
+    this.pairs = new LivePairs();
     this.onFail = onFail;
     this.onReady = onReady;
     this.ready = false; // the first time, the face model still has to be downloaded
@@ -190,8 +202,12 @@ export class LiveEffect {
 
   set(effect) {
     this.effect = known(effect) ? effect : null;
+    const kind = this.effect === HANDS ? 'pairs' : 'faces';
+    if (this.tracker && this.tracker.kind !== kind) this.stop();
     if (this.effect && !this.tracker) {
-      this.tracker = new Tracker('faces', {onTake: () => this.take(), onReady: () => { this.ready = true; this.onReady?.(); }, onFound: (f, at) => this.found(f, at), onFail: () => { this.stop(); this.onFail?.(); }});
+      this.ready = false;
+      if (kind === 'pairs') sixSevenFont();
+      this.tracker = new Tracker(kind, {onTake: () => this.take(), onReady: () => { this.ready = true; this.onReady?.(); }, onFound: (f, at) => this.found(f, at), onFail: () => { this.stop(); this.onFail?.(); }});
       this.loop();
     } else if (!this.effect) this.stop();
     this.stale = true;
@@ -199,6 +215,7 @@ export class LiveEffect {
 
   // Keeps each face with its own smoothing by matching it to the nearest one from before.
   found(list, at) {
+    if (this.effect === HANDS) return this.foundHands(list, at);
     const old = this.faces, next = [], warps = WARPS.includes(this.effect);
     for (const points of list) {
       const face = named(points, true), size = Math.hypot(face.sideA.x - face.sideB.x, face.sideA.y - face.sideB.y);
@@ -213,6 +230,18 @@ export class LiveEffect {
     this.faces = [...next, ...old.filter((o) => at - o.at < 250)];
     this.stale = true;
     if (warps) this.draw();
+  }
+
+  foundHands(list, at) {
+    const flip = (points) => points.map((p) => ({...p, x: 1 - p.x})), turn = (points) => points.map((p) => ({...p, x: -p.x}));
+    this.pairs.found(list.map(({points, world}) => ({points: flip(points), world: turn(world)})), cam.width / cam.height, at);
+  }
+
+  // Remembers the numbers that are on screen for the photo that was just taken.
+  note(photo) {
+    if (this.effect !== HANDS) return;
+    const now = this.pairs.shown(performance.now()).map((o) => o.now);
+    if (now.length) noted.set(photo, now);
   }
 
   // Keeps the camera picture that is about to be searched. A changed face is drawn from that same
@@ -241,6 +270,8 @@ export class LiveEffect {
     this.tracker.look(performance.now());
     const warps = WARPS.includes(this.effect);
     this.pace(performance.now(), warps);
+    // The numbers pop and shrink by themselves, so they are drawn until they are gone.
+    if (this.pairs.list.length) this.stale = true;
     if (this.stale && !warps) this.draw();
   };
 
@@ -251,6 +282,7 @@ export class LiveEffect {
     if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
     const x = view.getContext('2d');
     x.clearRect(0, 0, w, h);
+    if (this.effect === HANDS) return this.pairs.draw(x, performance.now());
     if (!this.faces.length) return;
     if (warps) { x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(kept, 0, 0, w, h); x.restore(); }
     paint(x, this.effect, this.faces.map((f) => f.now), kept, true);
@@ -261,6 +293,7 @@ export class LiveEffect {
     this.tracker?.stop();
     this.tracker = null;
     this.faces = [];
+    this.pairs.list = [];
     this.view.getContext('2d').clearRect(0, 0, this.view.width, this.view.height);
   }
 }

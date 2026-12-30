@@ -95,11 +95,11 @@ export const setup = () => ({
 ${THEMES.map(([k, name, x, bg, ink, size, frames]) => pick('theme', k, state.theme === k, 'pack th', `<span class="pk" style="background:${bg}"><span class="sheen"></span><span class="d abs" style="top:48px;left:0;right:0;text-align:center;font-size:${size}px;color:${ink}">${name}</span>${frames}</span><span class="chosen d" aria-hidden="true">Chosen</span>`, `position:absolute;left:${x}px;top:104px;width:222px;height:290px`)).join('')}
 <div class="abs opts" style="left:60px;top:462px"><h2>How many photos?</h2><div style="display:flex;gap:12px">${[1, 2, 4, 6, 8].map((n) => pick('shots', n, state.shots === n, 'tag big', n)).join('')}</div></div>
 <div class="abs opts" style="left:536px;top:462px"><h2 id="tt">Time between photos</h2><div style="display:flex;gap:12px" id="times">${[3, 5, 10].map((n) => pick('timer', n, state.timer === n, 'tag md', `${n} sec`)).join('')}</div><p id="self" style="font-size:19px;line-height:1.4;width:310px">In Classic you press the button yourself, so take your time.</p></div>
-<div class="abs opts" style="left:60px;top:634px;width:790px"><h2>Face effect</h2><div style="display:grid;grid-template-columns:repeat(8,auto);gap:10px">${Object.entries(EFFECTS).map(([k, name]) => pick('effect', k, state.effect === k, 'tag fx', name)).join('')}</div></div>
+<div class="abs opts" style="left:60px;top:634px;width:790px"><h2>Effect</h2><div style="display:grid;grid-template-columns:repeat(9,auto);gap:8px">${Object.entries(EFFECTS).map(([k, name]) => pick('effect', k, state.effect === k, 'tag fx', name)).join('')}</div></div>
 <div class="abs" style="left:894px;top:0;width:340px;height:780px"><div class="abs" style="inset:0;filter:drop-shadow(0 12px 14px rgba(90,52,0,.3))"><div class="abs" style="left:0;right:0;top:-3000px;height:3001px;background:#fffdf6"></div><div class="abs" style="inset:0;background:#fffdf6;clip-path:${zig(30, 9, false, true)}"></div></div><div class="abs" style="inset:0;padding:32px 28px 0">
 <video class="cam" muted playsinline role="img" aria-label="Your camera" style="width:284px;height:200px;border-radius:10px;background:#ffd3df"></video><canvas class="over" aria-hidden="true" style="left:28px;top:32px;width:284px;height:200px;border-radius:10px"></canvas>
 <div class="d" style="text-align:center;font-size:27px;margin:26px 0 18px">picobooth</div>
-<div style="border-top:3px dashed #2a1710;border-bottom:3px dashed #2a1710;padding:20px 0;display:grid;gap:15px">${['Theme', 'Strip', 'Timer', 'Face'].map((n) => `<div class="row"><span>${n}</span><b id="r${n}"></b></div>`).join('')}</div>
+<div style="border-top:3px dashed #2a1710;border-bottom:3px dashed #2a1710;padding:20px 0;display:grid;gap:15px">${['Theme', 'Strip', 'Timer', 'Effect'].map((n) => `<div class="row"><span>${n}</span><b id="r${n}"></b></div>`).join('')}</div>
 <button type="button" id="go" class="btn d" style="margin-top:26px;width:284px;height:80px;font-size:29px">Start</button>
 <div aria-hidden="true" style="margin:30px auto 0;width:220px;height:56px;background:repeating-linear-gradient(90deg,#2a1710 0 3px,transparent 3px 6px,#2a1710 6px 7px,transparent 7px 12px,#2a1710 12px 17px,transparent 17px 19px)"></div>
 <div class="k" lang="ko" aria-hidden="true" style="text-align:center;margin-top:10px;font-size:19px">감사합니다</div></div></div>`,
@@ -110,7 +110,7 @@ ${THEMES.map(([k, name, x, bg, ink, size, frames]) => pick('theme', k, state.the
       set('Theme', NAMES[state.theme]);
       set('Strip', state.shots === 1 ? '1 photo' : `${state.shots} photos`);
       set('Timer', self ? 'You press' : `${state.timer} seconds`);
-      set('Face', state.effect === 'none' || face.ready ? EFFECTS[state.effect] : 'Loading…');
+      set('Effect', state.effect === 'none' || face.ready ? EFFECTS[state.effect] : 'Loading…');
       $('#tt', root).textContent = self ? 'Timer' : 'Time between photos';
       $('#times', root).hidden = self;
       $('#self', root).hidden = !self;
@@ -123,7 +123,10 @@ ${THEMES.map(([k, name, x, bg, ink, size, frames]) => pick('theme', k, state.the
         choose(root, k, state[k]);
         update();
         remember();
-        if (k === 'effect') face.set(state.effect);
+        if (k === 'effect') {
+          face.set(state.effect);
+          if (state.effect === 'sixseven') toast('Hold up both hands, palms up, and bob them like 6 7.');
+        }
       }
     });
     $('#go', root).addEventListener('click', () => { newRoll(); go(state.theme); });
@@ -131,7 +134,7 @@ ${THEMES.map(([k, name, x, bg, ink, size, frames]) => pick('theme', k, state.the
       state.effect = 'none';
       choose(root, 'effect', 'none');
       update();
-      toast('Face effects can’t run in this browser.');
+      toast('Effects can’t run in this browser.');
     }, () => update());
     face.set(state.effect);
     update();

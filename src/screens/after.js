@@ -1,7 +1,8 @@
 // After the photos: developing (Vintage), then banner and border, then filter and face effect.
 import {ic, onigiri} from '../art.js';
 import {BANNERS, bannerSvg} from '../banners.js';
-import {EFFECTS, dress} from '../effects.js';
+import {EFFECTS, dress, sixSevensIn} from '../effects.js';
+import {paintButton, sixSevenFont} from '../sixseven.js';
 import {FILTERS} from '../filters.js';
 import {facesIn} from '../vision.js';
 import {SCALE, cover} from '../layout.js';
@@ -91,6 +92,10 @@ async function thumbs(root) {
     c.getContext('2d').drawImage(picture(photo, 'natural', w, h), 0, 0);
     t.replaceChildren(c);
   }
+  // Not everyone holds up their hands in the first photo, so this button always shows its numbers.
+  const numbers = (t) => t.dataset.face === 'sixseven' && paintButton($('canvas', t).getContext('2d'));
+  await sixSevenFont();
+  buttons.forEach(numbers);
   const [face] = await facesIn(photo);
   $('#noface', root).hidden = !!face;
   if (face) {
@@ -98,8 +103,9 @@ async function thumbs(root) {
     const xs = face.map((p) => p.x * photo.width), ys = face.map((p) => p.y * photo.height), top = Math.min(...ys), tall = Math.max(...ys) - top;
     for (const t of buttons) {
       const [w, h] = fit(t), c = canvas(w, h), dh = tall * 1.95, dw = dh * w / h;
-      c.getContext('2d').drawImage(await dress(photo, t.dataset.face), (Math.min(...xs) + Math.max(...xs)) / 2 - dw / 2, top - tall * .75, dw, dh, 0, 0, w, h);
+      c.getContext('2d').drawImage(t.dataset.face === 'sixseven' ? photo : await dress(photo, t.dataset.face), (Math.min(...xs) + Math.max(...xs)) / 2 - dw / 2, top - tall * .75, dw, dh, 0, 0, w, h);
       t.replaceChildren(c);
+      numbers(t);
     }
   }
   return filters;
@@ -237,13 +243,18 @@ function takes(root, update) {
   mark();
 }
 
+async function noHands() {
+  const pairs = await Promise.all(chosen().map(sixSevensIn));
+  if (state.effect === 'sixseven' && !pairs.flat().length) toast('No 6 7 hands in these photos. Hold up both hands, palms up, and try a new strip.');
+}
+
 export const finish = () => {
   const skin = SKIN[state.theme], n = skin.filters.length, old = state.theme === 'vintage';
   return {
     ground: skin.last,
     html: `${strip(skin.lastSide)}${corner(back('border', 'Borders'))}
 ${side(`${head('Finishing touches', old ? 50 : 46)}${sub(old ? 'Tone' : 'Filter', 30)}${row(Math.max(4, n), 16, skin.filters.map((k) => filterButton(k, 112, state.theme === 'classic' && k === 'natural' ? 'Colour' : undefined)).join(''))}
-${sub('Face effect', 32)}${row(8, 10, Object.entries(EFFECTS).map(effectButton).join(''))}<p id="noface" hidden style="margin-top:12px;font-size:17px">No face found in the first photo, so effects may not show.</p>
+${sub('Effect', 32)}${row(9, 10, Object.entries(EFFECTS).map(effectButton).join(''))}<p id="noface" hidden style="margin-top:12px;font-size:17px">No face found in the first photo, so effects may not show.</p>
 <div style="display:flex;gap:16px;margin-top:40px"><button type="button" id="strip" class="btn d ${skin.button || ''}" style="height:86px;flex:1.3;font-size:25px">${ic.down}<span>Save strip</span></button><button type="button" id="clip" class="btn milk d" style="--edge:${skin.lastEdge};height:86px;flex:1;font-size:21px">${ic.play}<span>Save clip</span></button><button type="button" id="again" class="btn milk d" style="--edge:${skin.lastEdge};height:86px;flex:1;font-size:21px">${ic.redo}New strip</button></div>`)}`,
     mount(root, go) {
       const update = preview($('.sheet', root), spot()), ready = thumbs(root);
@@ -252,7 +263,9 @@ ${sub('Face effect', 32)}${row(8, 10, Object.entries(EFFECTS).map(effectButton).
         // The clip ends on the strip, so a changed strip needs a new clip.
         const clip = $('#clip', root);
         if (clip.made) { clip.made = null; $('span', clip).textContent = 'Save clip'; }
-        if (k === 'effect') (await ready)();
+        if (k !== 'effect') return;
+        if (state.effect === 'sixseven') noHands();
+        (await ready)();
       });
       $('#strip', root).addEventListener('click', (e) => saveStrip(e.currentTarget));
       $('#clip', root).addEventListener('click', (e) => saveClip(e.currentTarget));

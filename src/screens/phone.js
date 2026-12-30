@@ -59,7 +59,7 @@ export const PHONE = {
 <div class="sets"><div class="bags">${THEMES.map(([k, name, , bg, ink, , frames]) => pick('theme', k, state.theme === k, 'pbag th', `<span class="pack" style="width:222px;height:290px"><span class="pk" style="background:${bg}"><span class="sheen"></span><span class="d abs" style="top:48px;left:0;right:0;text-align:center;font-size:42px;color:${ink}">${name}</span>${frames}</span></span>`, '--w:222;--t:290')).join('')}</div>
 <section class="set"><h2>How many photos?</h2><div class="even">${[1, 2, 4, 6, 8].map((n) => pick('shots', n, state.shots === n, 'tag d', n)).join('')}</div></section>
 <section class="set"><h2 id="tt">Time between photos</h2><div class="even" id="times">${[3, 5, 10].map((n) => pick('timer', n, state.timer === n, 'tag', `${n} sec`)).join('')}</div><p id="self">In Classic you press the button yourself.</p></section>
-<section class="set"><h2>Face effect: <span id="rFace"></span></h2><div class="all" style="--n:4">${Object.entries(EFFECTS).map(([k, name]) => pick('effect', k, state.effect === k, 'tag', name)).join('')}</div></section></div>
+<section class="set"><h2>Effect: <span id="rEffect"></span></h2><div class="all">${Object.entries(EFFECTS).map(([k, name]) => pick('effect', k, state.effect === k, 'tag', name)).join('')}</div></section></div>
 <div class="go"><button type="button" id="go" class="btn d">Start</button></div></div>`,
 
   cute: () => `<div class="p shoot" style="background:${PINK}"><h1 class="sr">Taking your photos</h1>
@@ -86,7 +86,7 @@ ${view('cute', `<div id="count" class="d" aria-hidden="true" hidden style="clip-
 
   finish: () => after('Finishing touches', 'border', 'Borders',
     row(state.theme === 'vintage' ? 'Tone' : 'Filter', 'filter', 5, filterName(state.filter), SKIN[state.theme].filters.map((k) => filterButton(k, 74, filterName(k))).join(''))
-    + row('Face effect', 'effect', 4, EFFECTS[state.effect], Object.entries(EFFECTS).map(effectButton).join('')) + '<p id="noface" hidden>No face found in the first photo, so effects may not show.</p>',
+    + row('Effect', 'effect', 5, EFFECTS[state.effect], Object.entries(EFFECTS).map(effectButton).join('')) + '<p id="noface" hidden>No face found in the first photo, so effects may not show.</p>',
     `<button type="button" id="strip" class="btn d ${button()}">${ic.down}<span>Save strip</span></button><div class="two"><button type="button" id="clip" class="btn milk d" style="--edge:${SKIN[state.theme].lastEdge}">${ic.play}<span>Save clip</span></button><button type="button" id="again" class="btn milk d" style="--edge:${SKIN[state.theme].lastEdge}">${ic.redo}New strip</button></div>`),
 
   // The fog fills the whole screen from the start. Full screen takes the buttons and the browser away too.

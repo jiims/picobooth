@@ -16,7 +16,7 @@ const LOOK = `${ic.up}Look at the webcam`;
 // Everything the three share: getting the camera ready, the flash, the space bar and the clip.
 function session(root, {press, begin}) {
   let live = true;
-  const effect = new LiveEffect($('.over', root) || undefined, () => toast('Face effects can’t run in this browser.'));
+  const effect = new LiveEffect($('.over', root) || undefined, () => toast('Effects can’t run in this browser.'));
   effect.set(state.effect);
   const key = (e) => {
     if (e.code !== 'Space' || e.repeat || e.target.closest?.('[data-go]')) return;
@@ -39,7 +39,9 @@ function session(root, {press, begin}) {
   return {
     get live() { return live; },
     take() {
-      state.photos.push(cam.photo());
+      const photo = cam.photo();
+      state.photos.push(photo);
+      effect.note(photo);
       const f = $('.flash', root);
       f.classList.add('go');
       setTimeout(() => f.classList.remove('go'), 140);

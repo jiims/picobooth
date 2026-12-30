@@ -26,6 +26,43 @@ export function readHand(p, last = null) {
   return null;
 }
 
+// How much a palm faces up, from -1 to 1, for a hand on the left of a person as you see them. For the
+// hand on their right it is the other way round. Mirroring a picture swaps the hands as well, so it
+// makes no difference.
+function facing(p) {
+  const a = {x: p[5].x - p[0].x, y: p[5].y - p[0].y, z: p[5].z - p[0].z}, b = {x: p[17].x - p[0].x, y: p[17].y - p[0].y, z: p[17].z - p[0].z};
+  const n = {x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x};
+  return -n.y / (Math.hypot(n.x, n.y, n.z) || 1);
+}
+
+// The "6 7" hands: open, palms up, side by side. Gives [left, right] for every person who does it,
+// each with the spot above the hand and its size, as parts of the picture's height. `aspect` is
+// the picture's width over its height.
+// One palm may be hard to read, as long as the two together clearly face up.
+const UP = .15, BOTH = .5, OPEN = .7;
+export function palms(hands, aspect) {
+  const all = hands.map(({points: p, world: w}) => {
+    const at = (k) => ({x: p[k].x * aspect, y: p[k].y}), flat = (a, b) => far(at(a), at(b));
+    const turn = facing(w), open = [5, 9, 13, 17].reduce((sum, k) => sum + straight(w, k), 0) / 4;
+    return {
+      x: (p[0].x + p[5].x + p[17].x + p[9].x) / 4, y: Math.min(...p.map((q) => q.y)),
+      // A flat hand is seen from its edge, so the longest way across says most about its size.
+      size: Math.max(flat(0, 9), flat(5, 17) * 1.2, flat(0, 5), flat(0, 17)),
+      turn: Math.abs(turn), side: open < OPEN || Math.abs(turn) < UP ? null : turn > 0 ? 'left' : 'right',
+    };
+  }).sort((a, b) => a.x - b.x);
+  const pairs = [];
+  for (let i = 0; i + 1 < all.length; i++) {
+    const [a, b] = [all[i], all[i + 1]], size = Math.max(a.size, b.size);
+    // About as big as each other and within reach, so they belong to one person.
+    const near = Math.min(a.size, b.size) > size * .45 && Math.hypot((a.x - b.x) * aspect, a.y - b.y) < size * 12;
+    if (a.side !== 'left' || b.side !== 'right' || a.turn + b.turn < BOTH || !near) continue;
+    pairs.push([a, b].map((hand) => ({x: hand.x, y: hand.y, size: hand.size})));
+    i++;
+  }
+  return pairs;
+}
+
 // Pursed lips, a round "hooo" or an open "haaa", like breathing on a real mirror. Some mouths score high for these at rest, so what counts is the
 // change from that person's own resting mouth, which is learned as it goes.
 export function breath() {

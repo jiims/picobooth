@@ -23,7 +23,7 @@ The people in these pictures are drawings.
 ## What it does
 
 - Three themes: Cute, Classic and Vintage. Each one shoots in its own way and has its own borders and filters
-- Face effects that follow you live: cat, bunny and bear ears, hearts, a know-it-all with glasses and buck teeth, print club big eyes and a big mouth. You can change them after the photos too
+- Face effects that follow you live: cat, bunny and bear ears, hearts, a know-it-all with glasses and buck teeth, print club big eyes and a big mouth. With 6 7, hold up both hands with your palms up and the numbers pop up over them. You can change them after the photos too
 - Strips have no logo or branding on them
 - A stop-motion clip of the whole session, saved as a video
 - Shows what the strip will crop before the photo is taken
@@ -65,7 +65,7 @@ It works on a laptop or PC with a webcam and on a phone, in an up to date Chrome
 
 ## Tests
 
-`npm test` checks the strip layouts, filters and gestures. `npm run test:app` opens the built app in Chrome with a pretend webcam and goes through every theme and strip size, on laptop and phone screens. `ONLY=phone` runs just the phone part.
+`npm test` checks the strip layouts, filters and gestures. `npm run test:app` opens the built app in Chrome with a pretend webcam and goes through every theme and strip size, on laptop and phone screens. `ONLY=phone` runs just the phone part. `PAIR=1 ONLY=sixseven` checks the 6 7 effect, with a pretend webcam video of two hands with their palms up.
 
 ## Making a new version
 
