@@ -26,16 +26,16 @@ export function readHand(p, last = null) {
   return null;
 }
 
-// Pursed lips or a round "hooo". Some mouths score high for these at rest, so what counts is the
+// Pursed lips, a round "hooo" or an open "haaa", like breathing on a real mirror. Some mouths score high for these at rest, so what counts is the
 // change from that person's own resting mouth, which is learned as it goes.
 export function breath() {
   let rest = null;
   return (scores) => {
     const s = (k) => scores[k] || 0;
-    const now = {pucker: s('mouthPucker'), funnel: s('mouthFunnel')};
+    const now = {pucker: s('mouthPucker'), funnel: s('mouthFunnel'), jaw: s('jawOpen')};
     rest ??= {...now};
     const blowing = s('mouthSmileLeft') + s('mouthSmileRight') < .6
-      && (now.pucker - rest.pucker > .45 || now.funnel - rest.funnel > .3);
+      && (now.pucker - rest.pucker > .45 || now.funnel - rest.funnel > .3 || now.jaw - rest.jaw > .35);
     for (const k in rest) rest[k] += (now[k] - rest[k]) * (now[k] < rest[k] ? .3 : .015);
     return blowing;
   };

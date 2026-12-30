@@ -1,8 +1,11 @@
 // The same screens for phones, upright and sideways. They use the ids and data names of the big
 // ones, so what each screen does is written once, next to its big version.
 import {PINK, burst, onigiri, ic} from '../art.js';
+import {BANNERS} from '../banners.js';
 import {EFFECTS} from '../effects.js';
+import {FILTERS} from '../filters.js';
 import {layout} from '../layout.js';
+import {BORDERS} from '../strip.js';
 import {state} from '../state.js';
 import {back, pick, NUMBER} from '../ui.js';
 import {BAGS, THEMES} from './before.js';
@@ -26,7 +29,8 @@ export function fitPhone(board) {
 }
 
 const bar = (to, label, title, after = '') => `<header class="bar">${back(to, label)}<h1 class="d">${title}</h1>${after}</header>`;
-const row = (label, inner, after = '') => `<section class="set"><h2>${label}${after}</h2><div class="slide">${inner}</div></section>`;
+// All the choices at once, `n` next to each other.
+const row = (label, group, n, name, inner) => `<section class="set"><h2>${label}: <span data-called="${group}">${name}</span></h2><div class="all ${group}s" style="--n:${n}">${inner}</div></section>`;
 const bag = (go, w, h, inner, label) => `<button type="button" class="pbag shelf" data-go="${go}" style="--w:${w};--t:${h}"><span class="pack" style="width:${w}px;height:${h}px">${inner}</span></button><span class="tag">${label}</span>`;
 
 // The camera has the shape of one photo, so what you see is what lands on the strip.
@@ -39,6 +43,7 @@ const after = (title, to, label, sets, buttons) => {
   const skin = SKIN[state.theme], old = state.theme === 'vintage';
   return `<div class="p after ${old ? 'old' : ''}">${old ? '<div aria-hidden="true" class="kraft"></div>' : ''}${bar(to, label, title)}<div class="show" style="background:${old ? '#241610' : skin.side}"><div class="sheet"></div></div><div class="sets">${sets}</div><div class="go">${buttons}</div></div>`;
 };
+const filterName = (k) => (state.theme === 'classic' && k === 'natural' ? 'Colour' : FILTERS[k].name);
 const button = () => SKIN[state.theme].button || '';
 
 export const PHONE = {
@@ -54,7 +59,7 @@ export const PHONE = {
 <div class="sets"><div class="bags">${THEMES.map(([k, name, , bg, ink, , frames]) => pick('theme', k, state.theme === k, 'pbag th', `<span class="pack" style="width:222px;height:290px"><span class="pk" style="background:${bg}"><span class="sheen"></span><span class="d abs" style="top:48px;left:0;right:0;text-align:center;font-size:42px;color:${ink}">${name}</span>${frames}</span></span>`, '--w:222;--t:290')).join('')}</div>
 <section class="set"><h2>How many photos?</h2><div class="even">${[1, 2, 4, 6, 8].map((n) => pick('shots', n, state.shots === n, 'tag d', n)).join('')}</div></section>
 <section class="set"><h2 id="tt">Time between photos</h2><div class="even" id="times">${[3, 5, 10].map((n) => pick('timer', n, state.timer === n, 'tag', `${n} sec`)).join('')}</div><p id="self">In Classic you press the button yourself.</p></section>
-${row('Face effect: ', Object.entries(EFFECTS).map(([k, name]) => pick('effect', k, state.effect === k, 'tag', name)).join(''), '<span id="rFace"></span>')}</div>
+<section class="set"><h2>Face effect: <span id="rFace"></span></h2><div class="all" style="--n:4">${Object.entries(EFFECTS).map(([k, name]) => pick('effect', k, state.effect === k, 'tag', name)).join('')}</div></section></div>
 <div class="go"><button type="button" id="go" class="btn d">Start</button></div></div>`,
 
   cute: () => `<div class="p shoot" style="background:${PINK}"><h1 class="sr">Taking your photos</h1>
@@ -75,13 +80,13 @@ ${view('cute', `<div id="count" class="d" aria-hidden="true" hidden style="clip-
 <div class="sets"><h1 class="d">Developing your strip</h1><p>Give it a few seconds. Smudges and spots are part of the charm.</p></div><div class="go"><button type="button" class="btn green d" data-go="border">Skip the wait</button></div></div>`,
 
   border: () => after({cute: 'Dress it up', classic: `Pick your best ${state.shots === 1 ? 'one' : state.shots}`, vintage: 'Your fresh strip'}[state.theme], 'setup', 'Start over',
-    (state.theme === 'cute' ? row('Banner', bannerButtons()) : '')
+    (state.theme === 'cute' ? row('Banner', 'banner', 5, state.banner === 'own' ? 'Your own' : BANNERS[state.banner]?.name || 'No banner', bannerButtons()) : '')
     + (state.theme === 'classic' ? `<section class="set"><h2>Photos: <span id="num" role="status"></span></h2><div class="takes">${takeButtons()}</div></section>` : '')
-    + row('Border', borderButtons(64)), `<button type="button" id="next" class="btn d ${button()}" data-go="finish">Next: filters${ic.next}</button>`),
+    + row('Border', 'border', 7, state.border === 'banner' ? 'Match' : BORDERS[state.theme][state.border], borderButtons(44)), `<button type="button" id="next" class="btn d ${button()}" data-go="finish">Next: filters${ic.next}</button>`),
 
   finish: () => after('Finishing touches', 'border', 'Borders',
-    row(state.theme === 'vintage' ? 'Tone' : 'Filter', SKIN[state.theme].filters.map((k) => filterButton(k, 74, state.theme === 'classic' && k === 'natural' ? 'Colour' : undefined)).join(''))
-    + row('Face effect', Object.entries(EFFECTS).map(effectButton).join('')) + '<p id="noface" hidden>No face found in the first photo, so effects may not show.</p>',
+    row(state.theme === 'vintage' ? 'Tone' : 'Filter', 'filter', 5, filterName(state.filter), SKIN[state.theme].filters.map((k) => filterButton(k, 74, filterName(k))).join(''))
+    + row('Face effect', 'effect', 4, EFFECTS[state.effect], Object.entries(EFFECTS).map(effectButton).join('')) + '<p id="noface" hidden>No face found in the first photo, so effects may not show.</p>',
     `<button type="button" id="strip" class="btn d ${button()}">${ic.down}<span>Save strip</span></button><div class="two"><button type="button" id="clip" class="btn milk d" style="--edge:${SKIN[state.theme].lastEdge}">${ic.play}<span>Save clip</span></button><button type="button" id="again" class="btn milk d" style="--edge:${SKIN[state.theme].lastEdge}">${ic.redo}New strip</button></div>`),
 
   // The fog fills the whole screen from the start. Full screen takes the buttons and the browser away too.

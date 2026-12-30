@@ -16,7 +16,14 @@ export function choose(root, group, key) {
     const on = b.dataset[group] === String(key);
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
+    if (on) called(root, group, (b.lastElementChild || b).textContent);
   }
+}
+
+// Phones have no room for a name under every choice, so the heading says which one is chosen.
+export function called(root, group, name) {
+  const at = $(`[data-called=${group}]`, root);
+  if (at) at.textContent = name.trim();
 }
 
 let hide = 0;

@@ -10,9 +10,9 @@ const SAY = {
   mouse: 'Hand tracking can’t run here, so use the mouse',
 };
 const TOUCH = {
-  loading: 'Draw on the glass with your finger',
-  ready: 'Draw on the glass, or wave at the camera',
-  mouse: 'Draw on the glass with your finger',
+  loading: 'Draw with your finger. Hand signs are loading',
+  ready: 'Draw here, or point at the camera',
+  mouse: 'Hand signs can’t run in this browser',
 };
 
 // The glass itself, with whatever lies on top of it.

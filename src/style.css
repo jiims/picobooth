@@ -174,13 +174,15 @@ button.tag:not(.on):hover{background:#fff0c4}
 .p .view .pill{left:10px;top:10px;height:32px;padding:0 12px;font-size:14px;gap:7px}
 .p h2{font-size:16px;font-weight:800;margin-bottom:8px}
 .p .tag{height:46px;font-size:17px;flex:none}
+.p.setup .tag{height:42px}
+.p.setup .all .tag{height:40px;font-size:14px}
+.p.setup h2{margin-bottom:6px}
+.p.setup .btn{height:54px}
+.flat .p.setup .all .tag,.flat .p.setup .tag{height:43px}
 .p .even{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
-/* Rows that are swiped sideways. They run to the edge of the screen. */
-.slide{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 calc(-16px - var(--rgt)) 0 calc(-16px - var(--lft));padding:8px calc(16px + var(--rgt)) 8px calc(16px + var(--lft))}
-.slide::-webkit-scrollbar{display:none}
-.set h2+.slide{margin-top:-8px}
-.slide>*{flex:none}
-.slide .tag{padding:0 15px}
+/* Every choice in view, without swiping. */
+.all{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:8px}
+.all.borders,.all.banners{gap:7px}
 .p .sets{display:flex;flex-direction:column;gap:12px;flex:none}
 .p .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .pbag{position:relative;display:block;width:calc(var(--w)*var(--k)*1px);height:calc(var(--t)*var(--k)*1px)}
@@ -205,7 +207,7 @@ button.tag:not(.on):hover{background:#fff0c4}
 .allow p{font-size:18px;line-height:1.45}.allow b{font-weight:800}
 .allow .note{font-size:15px}
 
-.setup{background:#ffcb2e;--k:clamp(.34,calc((var(--h) - 390)/600),.5)}
+.setup{background:#ffcb2e;--k:clamp(.34,calc((var(--h) - 390)/820),.5)}
 .setup .room{min-height:94px}
 .setup .bags{display:flex;justify-content:space-between;padding:0 14px}
 .setup .th.on{transform:none}
@@ -250,8 +252,13 @@ button.tag:not(.on):hover{background:#fff0c4}
 .after.old{color:#3a2417}
 .after{background:var(--ground)}
 .after .o{font-size:14px;gap:6px}
-.after .slide .o{min-width:78px}.after .slide .o span{white-space:nowrap}.after .fl,.after .sw{border-width:3px;border-radius:12px}
-.after .slide .bn{width:128px;font-size:14px}
+/* Names are in the heading, and here only for screen readers. */
+.after .all .o,.after .all .bn{position:relative}
+.after .all .o>span:last-child,.after .bn .nm{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.after .borders .sw{border-radius:10px}
+.after .all .on .sw,.after .all .on .fl,.after .bn.on .fr{outline-width:4px;outline-offset:0}
+.after .effects .fl{height:60px}.after .filters .fl{height:62px}.after .fl,.after .sw{border-width:3px;border-radius:12px}
+.after .bn{padding:5px 0}.after .bn .fr{border-width:2px;border-radius:7px}.after .bn .add{border-width:2px}.after .bn .add svg{width:18px;height:18px}
 .after .go{display:grid;gap:14px;flex:none;padding-bottom:4px}
 .after .go:has(.two){grid-template-columns:1fr 1.5fr;gap:10px}
 .after .go:has(.two)>.btn{height:54px;font-size:16px;gap:8px}
@@ -277,11 +284,10 @@ button.tag:not(.on):hover{background:#fff0c4}
 .flat .setup .room,.flat .after .show{grid-area:2/1/4/2;min-height:0}
 .flat .after .show{margin:0;border-radius:14px}
 .flat .setup .sets,.flat .after .sets{grid-area:1/2/3/3;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;margin:0 -16px 0 -8px;padding:6px 16px 6px 8px}
-.flat .slide{margin-left:-8px;margin-right:-16px;padding-left:8px;padding-right:16px}
 .flat .after .go{grid-area:3/2}
 .flat .setup{--k:.34}
 .flat .setup .room{grid-area:2/1}.flat .setup .go{grid-area:3/1}.flat .p.setup .sets{grid-area:1/2/4/3}
-.flat .setup .btn,.flat .after .go>.btn,.flat .after .go .two .btn{height:50px}
+.flat .p.setup .btn,.flat .after .go>.btn,.flat .after .go .two .btn{height:50px}
 .flat .p .bar h1{font-size:19px}
 .flat .setup .bags{justify-content:flex-start;gap:22px;padding:0}
 .flat .shoot{flex-direction:row;gap:20px}

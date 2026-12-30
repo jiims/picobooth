@@ -177,7 +177,7 @@ async function fits(page, where) {
     const out = [];
     if (document.documentElement.scrollWidth > innerWidth) out.push('the page is too wide');
     for (const b of document.querySelectorAll('.board button, .board h1:not(.sr)')) {
-      const r = b.getBoundingClientRect(), rolls = b.closest('.slide, .flat .sets'), name = b.textContent.trim().slice(0, 20) || b.dataset.take;
+      const r = b.getBoundingClientRect(), rolls = b.closest('.setup .sets'), name = b.textContent.trim().slice(0, 20) || b.dataset.take;
       if (!r.width || b.closest('.out')) continue;
       if (!rolls && (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)) out.push(`${name} is cut off`);
       if (b.matches('button') && Math.min(r.width, r.height) < 36) out.push(`${name} is ${Math.round(r.width)} by ${Math.round(r.height)}`);
@@ -215,6 +215,7 @@ const phone = (theme, n, size, tag) => visit(`phone-${tag}-${theme}${n}`, size, 
   if (theme === 'cute') await page.tap('[data-banner=boba]');
   await page.waitForTimeout(700);
   await look('border');
+  if (theme === 'cute') assert.equal(await page.textContent('[data-called=banner]'), 'Boba run', 'the heading names the banner');
   // Turning the phone keeps the choices.
   if (tag === 'upright') {
     await page.setViewportSize({width: size.height, height: size.width});
@@ -225,6 +226,7 @@ const phone = (theme, n, size, tag) => visit(`phone-${tag}-${theme}${n}`, size, 
   await page.tap('#next');
   await page.waitForTimeout(2500);
   await look('finish');
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll('.all')].filter((a) => a.scrollWidth > a.clientWidth + 1).length), 0, 'every choice is in view');
   const box = await page.locator('.sheet').boundingBox(), show = await page.locator('.show').boundingBox();
   assert.ok(box.height > 80 && box.y >= show.y && box.y + box.height <= show.y + show.height + 1, 'the strip fits its place');
   assert.match(await download(page, '#strip', `phone-${tag}-${theme}${n}`), /\.png$/);
@@ -302,6 +304,22 @@ const permission = () => visit('phone-allow', UPRIGHT, async (page, shot) => {
   await shot('blocked'); await fits(page, 'blocked');
 }, TOUCH);
 
+// Tracking in Chrome on an iPhone, which the hand and face library doesn't know, and without workers.
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/143.0.7499.92 Mobile/15E148 Safari/604.1';
+const tracking = (tag, more, script) => visit(`phonetrack-${tag}`, UPRIGHT, async (page, shot) => {
+  if (script) { await page.addInitScript(script); await page.reload(); }
+  await setUp(page, []);
+  await page.tap('[data-effect=cat]');
+  await page.waitForFunction(() => document.querySelector('#rFace').textContent === 'Cat', null, {timeout: 40000});
+  await page.waitForTimeout(1500);
+  assert.equal(await page.textContent('#rFace'), 'Cat', 'the effect keeps running');
+  await shot('setup');
+  await page.tap('[data-go=start]');
+  await page.tap('[data-go=fog]');
+  await page.waitForFunction(() => /point at the camera/.test(document.querySelector('#say')?.textContent) || document.querySelector('.gs.live'), null, {timeout: 40000});
+}, {...TOUCH, ...more});
+
+await Promise.all([tracking('chrome', {userAgent: IPHONE}), tracking('noworker', {}, () => { window.Worker = class { constructor() { throw new Error('no workers'); } }; })]);
 await Promise.all([phone('cute', 4, UPRIGHT, 'upright'), phone('classic', 4, UPRIGHT, 'upright'), phone('vintage', 4, UPRIGHT, 'upright'), permission()]);
 await Promise.all([phone('cute', 8, SMALLEST, 'small'), phone('classic', 8, SMALLEST, 'small'), phone('vintage', 8, SMALLEST, 'small')]);
 await Promise.all([phone('cute', 6, SIDEWAYS, 'sideways'), phone('classic', 1, SIDEWAYS, 'sideways'), phone('vintage', 8, SIDEWAYS, 'sideways')]);

@@ -1,5 +1,11 @@
 # What changed
 
+## 1.6.2
+
+- Hand signs, blowing and face effects work in Chrome and other browsers on an iPhone, where they never started. Where a phone can't run them beside the page, they now run inside it, and the fog mirror says so if they can't run at all
+- Opening your mouth wide and breathing, like on a real mirror, fogs the glass too
+- On phones every banner, border, filter and face effect is in view at once, with no more swiping. The heading says which one is chosen
+
 ## 1.6.1
 
 - Fog mirror: point one finger to draw again, instead of pinching

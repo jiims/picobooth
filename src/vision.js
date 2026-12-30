@@ -3,17 +3,76 @@
 import loader from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.js?url';
 import binary from '../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_module_internal.wasm?url';
 import {cam} from './camera.js';
+import {finding} from './finder.js';
 
 const full = (path) => new URL(path, document.baseURI).href;
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
 const WIDE = 640, WARM = 3, TRIES = 9;
 
+// Starts a finder in a worker. If it can't start there, as in some phone browsers, it runs in the page
+// itself. That is slower, but it works.
+let inPage = false; // kept for the visit once a worker turned out not to do
 function open(kind, delegate, onMessage) {
-  const w = new Worker(new URL('./vision.worker.js', import.meta.url), {type: 'module'});
-  w.onmessage = ({data}) => onMessage(data);
-  w.onerror = (e) => onMessage({failed: e.message});
-  w.postMessage({kind, delegate, model: full(`models/${kind === 'hands' ? 'hand' : 'face'}_landmarker.task`), files: {wasmLoaderPath: full(loader), wasmBinaryPath: full(binary)}});
-  return w;
+  const start = {kind, delegate, model: full(`models/${kind === 'hands' ? 'hand' : 'face'}_landmarker.task`), files: {wasmLoaderPath: full(loader), wasmBinaryPath: full(binary)}};
+  let ready = false, worked = false, closed = false, worker = null, take = null;
+  const early = []; // pictures sent before it started, which would be lost with a worker that fails
+  const send = (m) => { const move = m.picture ? [m.picture] : []; if (take) take(m); else worker.postMessage(m, move); };
+  const say = (m) => {
+    if (closed) return;
+    if (m.ready) {
+      // It was ready before, in the worker, and lost a picture there.
+      if (ready) return onMessage({found: [], took: 0});
+      ready = true;
+      for (const e of early.splice(0)) send(e);
+    }
+    if (m.found) worked = true;
+    onMessage(m);
+  };
+  const here = () => {
+    if (closed || take) return;
+    worker?.terminate(); worker = null;
+    inPage = true;
+    take = finding(say);
+    take(start);
+  };
+  const failed = (why) => {
+    if (closed) return;
+    // Only the plain kind is worth a second try. The graphics card is an extra.
+    if (worked || take || delegate !== 'CPU') return say({failed: why});
+    console.warn(why);
+    here();
+  };
+  if (inPage) here();
+  else {
+    try {
+      worker = new Worker(new URL('./vision.worker.js', import.meta.url), {type: 'module'});
+      worker.onmessage = ({data}) => (data.failed && data.id === undefined ? failed(data.failed) : say(data));
+      worker.onerror = (e) => failed(e.message || 'The worker did not start');
+      worker.postMessage(start);
+    } catch (e) { failed(String(e)); }
+  }
+  return {
+    postMessage(m) { if (ready) send(m); else early.push(m); },
+    terminate() { closed = true; worker?.terminate(); },
+  };
+}
+
+// The newest camera picture, made small. Not every browser can make one straight from a video.
+let direct = true;
+const small = Object.assign(document.createElement('canvas'), {width: 1, height: 1});
+async function snap(w, h) {
+  if (direct) {
+    try {
+      const b = await createImageBitmap(cam.video, {resizeWidth: w, resizeHeight: h});
+      if (b.width === w && b.height === h) return b;
+      b.close();
+    } catch { /* the canvas does it */ }
+    if (!cam.on) return null;
+    direct = false;
+  }
+  if (small.width !== w || small.height !== h) { small.width = w; small.height = h; }
+  small.getContext('2d').drawImage(cam.video, 0, 0, w, h);
+  return createImageBitmap(small);
 }
 
 // Which one won, the graphics card or the processor, for the rest of this visit.
@@ -27,7 +86,8 @@ export class Tracker {
     this.now = this.begin(best[kind] || 'CPU', () => {
       onReady?.();
       // Mouths are looked at so seldom that the processor is always fine.
-      if (!best[kind] && kind !== 'mouths') this.race();
+      // iPhones have little memory to spare for a second one, and in the page it would be in the way.
+      if (!best[kind] && kind !== 'mouths' && !inPage && !('standalone' in navigator)) this.race();
     }, (why) => { console.warn(why); this.stop(); onFail?.(); });
   }
 
@@ -75,7 +135,7 @@ export class Tracker {
     const free = [this.now, this.rival].filter((one) => one?.ready && !one.busy);
     if (!free.includes(this.now)) return;
     this.seen = video.currentTime;
-    this.next = now + this.every;
+    this.next = now + Math.max(this.every, inPage ? 60 : 0);
     this.onTake?.();
     for (const one of free) this.send(one, now);
   }
@@ -84,8 +144,8 @@ export class Tracker {
     one.busy = true;
     one.at = now;
     const w = Math.min(WIDE, cam.width);
-    const picture = await createImageBitmap(cam.video, {resizeWidth: w, resizeHeight: Math.round(w * cam.height / cam.width)}).catch(() => null);
-    if (picture && !this.stopped) one.worker.postMessage({picture}, [picture]);
+    const picture = await snap(w, Math.round(w * cam.height / cam.width)).catch(() => null);
+    if (picture && !this.stopped) one.worker.postMessage({picture});
     else one.busy = false;
   }
 
@@ -110,7 +170,7 @@ export function facesIn(photo) {
     const worker = photos;
     const ask = async (x, w) => {
       const mine = ++id, picture = await createImageBitmap(photo, x, 0, w, photo.height);
-      const faces = await new Promise((go) => { waiting.set(mine, go); worker.postMessage({picture, id: mine}, [picture]); });
+      const faces = await new Promise((go) => { waiting.set(mine, go); worker.postMessage({picture, id: mine}); });
       return faces?.map((f) => f.map((p) => ({x: (x + p.x * w) / photo.width, y: p.y})));
     };
     found.set(photo, (async () => {

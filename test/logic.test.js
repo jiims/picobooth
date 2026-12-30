@@ -61,6 +61,8 @@ test('blowing is a change from the resting mouth', () => {
   assert.ok(calm({mouthPucker: .9}));
   assert.ok(!calm({mouthPucker: .1}));
   assert.ok(calm({mouthPucker: .1, mouthFunnel: .5, jawOpen: .4}));
+  // an open "haaa", like on a real mirror
+  assert.ok(calm({mouthPucker: .12, mouthFunnel: .04, jawOpen: .56}));
   // laughing
   assert.ok(!calm({jawOpen: .8, mouthSmileLeft: .7, mouthSmileRight: .7, mouthFunnel: .4}));
 

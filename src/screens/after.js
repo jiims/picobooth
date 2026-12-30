@@ -7,7 +7,7 @@ import {facesIn} from '../vision.js';
 import {SCALE, cover} from '../layout.js';
 import {BORDERS, drawStrip, paintBorder, picture} from '../strip.js';
 import {state, chosen, look} from '../state.js';
-import {$, $$, back, pick, choose, canvas, toast, keep, sheetFor, toBlob} from '../ui.js';
+import {$, $$, back, pick, choose, called, canvas, toast, keep, sheetFor, toBlob} from '../ui.js';
 
 // Keeps a drawing of the strip on the page up to date, fitted into a box. On a phone the box is
 // whatever room is left, which changes when the phone is turned.
@@ -184,6 +184,7 @@ function banners(root, update) {
     choose(root, 'banner', state.banner || 'none');
     choose(root, 'border', state.border);
     mine.classList.toggle('on', state.banner === 'own');
+    if (state.banner === 'own') called(root, 'banner', 'Your own');
     // Without a banner there is no colour to match.
     match.disabled = !state.banner;
     swatches(root);
